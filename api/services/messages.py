@@ -1,3 +1,8 @@
+"""Mesajlaşma servisi: bir talebin iki tarafı arasındaki yazışma.
+
+Katman: servis. Yalnız talebin veren ve alan tarafları yazışabilir (hem burada hem trigger'da denetlenir).
+Reddedilmiş veya iptal edilmiş taleplerde yazışma kapanır.
+"""
 from __future__ import annotations
 
 from api.core.clock import now_text
@@ -11,13 +16,15 @@ from api.services.notifications import notify_once
 
 
 def conversation(ctx: Ctx, user: dict, request_id: int) -> list[MessageOut]:
+    """Yazışmayı açar: karşı tarafın mesajlarını okundu yapar ve bütün mesajları döndürür. Taraf olmayan 404 alır."""
     requests.get_for_party(ctx, user, request_id)
     repo.mark_read(ctx.conn, request_id, user["id"], now_text())
     return [MessageOut.build(row, user["id"]) for row in repo.for_request(ctx.conn, request_id)]
 
 
 def send(ctx: Ctx, user: dict, request_id: int, body: str) -> MessageOut:
-    # Not audited on purpose: chat is private conversation, not administrative history.
+    """Mesaj gönderir ve karşı tarafa (aynı konuşma için en çok bir) bildirim düşer."""
+    # Bilerek denetim kaydı tutulmaz: yazışma özel konuşmadır, yönetim geçmişi değildir.
     with transaction(ctx.conn):
         row = requests.get_for_party(ctx, user, request_id)
         if row["status"] in ("REJECTED", "CANCELLED"):

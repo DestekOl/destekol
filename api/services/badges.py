@@ -1,4 +1,9 @@
-"""Badge rules are data (api.config.catalog.BADGES); this file only knows rule *types*."""
+"""Rozet servisi: kazanılan rozetleri hesaplar ve verir.
+
+Katman: servis. Rozet kuralları veridir (api.config.catalog.BADGES), bu dosya yalnız kural türlerini (given_total,
+rating gibi) bilir. Yeni rozet eklemek katalogda bir satır yazmaktır. Teslim, değerlendirme, kimlik ve doğrulama
+sonrasında çağrılır.
+"""
 from __future__ import annotations
 
 from typing import Callable
@@ -12,20 +17,24 @@ from api.schemas.accounts import is_verified
 from api.services.notifications import notify
 
 
+# Kural türü işlevleri: her biri (ctx, kullanıcı, kural) alır ve "rozet hak edildi mi" diye True veya False döndürür.
 def _given_total(ctx: Ctx, user: dict, rule: dict) -> bool:
+    """Toplam teslim sayısı en az kuraldaki kadar mı? (ör. İlk Adım: 1, Gönüllü: 5)"""
     return requests_repo.given_total(ctx.conn, user["id"]) >= rule["min"]
 
 
 def _given_category(ctx: Ctx, user: dict, rule: dict) -> bool:
+    """Belirli kategoride en az kuraldaki kadar teslim var mı? (ör. Kitap Kurdu)"""
     return requests_repo.given_total(ctx.conn, user["id"], rule["category"]) >= rule["min"]
 
 
 def _rating(ctx: Ctx, user: dict, rule: dict) -> bool:
+    """En az gerekli sayıda değerlendirme var ve ortalama eşiğin üstünde mi? (Güvenilir rozeti)"""
     summary = users_repo.rating_summary(ctx.conn, user["id"])
     return summary["count"] >= rule["min_count"] and summary["average"] >= rule["min_avg"]
 
 
-# Open/Closed: a new rule type is one function + one entry here; existing rules are untouched.
+# Aç/kapa ilkesi (Open/Closed): yeni kural türü eklemek bir işlev ve buraya bir satırdır, mevcut kurallara dokunulmaz.
 RULES: dict[str, Callable[[Ctx, dict, dict], bool]] = {
     "given_total": _given_total,
     "given_category": _given_category,
@@ -36,7 +45,7 @@ RULES: dict[str, Callable[[Ctx, dict, dict], bool]] = {
 
 
 def evaluate(ctx: Ctx, user_id: int) -> None:
-    """Awards every newly earned badge. Runs inside the caller's transaction."""
+    """Yeni hak edilen bütün rozetleri verir. Çağıranın işlemi içinde çalışır. Yöneticiler rozet almaz."""
     user = users_repo.get(ctx.conn, user_id)
     if user["role"] == "ADMIN":
         return

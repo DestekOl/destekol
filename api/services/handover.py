@@ -1,4 +1,9 @@
-"""Delivery by QR or PIN. The receiver shows the code, the giver scans or types it."""
+"""Teslim servisi: QR veya PIN ile teslim doğrulama. Alan kodu gösterir, veren okutur veya yazar.
+
+Katman: servis. Neden kod: bağışın gerçekten elden teslim edildiğinin kanıtı olmadan puan ve rozet verilmez, ayrıca
+"teslim ettim" diye tek taraflı iddia edilemez. Teslim kodu doğru girilmeden talep DELIVERED olamaz (trigger ister).
+Kaba kuvvet denemesi hız sınırlayıcıyla engellenir.
+"""
 from __future__ import annotations
 
 from api.core.clock import now_text
@@ -15,6 +20,7 @@ from api.services.notifications import notify
 
 
 def view(ctx: Ctx, user: dict, request_id: int) -> HandoverOut:
+    """Alan kişiye QR ve PIN'i gösterir. Yalnız alan görebilir, veren göremez (kodu kendisi yazıp teslim etmiş olmasın diye)."""
     row = requests.get_for_party(ctx, user, request_id)
     if user["id"] != row["receiver_id"]:
         raise AppError("handover.receiver_only", 403)
@@ -26,8 +32,9 @@ def view(ctx: Ctx, user: dict, request_id: int) -> HandoverOut:
 
 
 def _find(ctx: Ctx, giver: dict, value: str, request_id: int | None) -> dict | None:
-    # Candidates are compared in constant time; the secret is never used as a SQL filter. The short PIN only
-    # counts together with a request id, so it can never complete a different request by coincidence.
+    """Verenin onaylı taleplerinden, girilen koda (QR anahtarı veya PIN) uyanı bulur, yoksa None."""
+    # Adaylar sabit sürede karşılaştırılır, gizli kod hiçbir zaman SQL süzgeci olarak kullanılmaz (süre farkından sızmasın).
+    # Kısa PIN yalnız talep numarasıyla birlikte geçerlidir: tesadüfen başka bir talebi tamamlayamaz.
     for row in requests_repo.approved_for_giver(ctx.conn, giver["id"], request_id):
         code = repo.get(ctx.conn, row["id"])
         if code and (same_secret(value, code["token"])
@@ -37,6 +44,7 @@ def _find(ctx: Ctx, giver: dict, value: str, request_id: int | None) -> dict | N
 
 
 def complete(ctx: Ctx, giver: dict, code: str, request_id: int | None) -> RequestOut:
+    """Veren kodu girince teslimi tamamlar. Yanlış kod hız sınırlayıcıya sayılır, doğru kod sayacı sıfırlar."""
     limiter, key = ctx.services.handover_limiter, f"giver:{giver['id']}"
     wait = limiter.retry_after(key)
     if wait:
@@ -48,7 +56,7 @@ def complete(ctx: Ctx, giver: dict, code: str, request_id: int | None) -> Reques
             raise AppError("handover.invalid_code", 400)
         now = now_text()
         repo.mark_used(ctx.conn, row["id"], now)
-        # Triggers add points and counters, finish the meeting and complete an exhausted listing.
+        # Trigger'lar puanı ve sayaçları artırır, buluşmayı bitirir ve stoğu tükenmiş ilanı tamamlar.
         requests_repo.set_status(ctx.conn, row["id"], "DELIVERED", delivered_at=now)
         if requests_repo.get(ctx.conn, row["id"])["listing_status"] == "COMPLETED":
             requests.end_pending(ctx, row["listing_id"], "LISTING_COMPLETED")

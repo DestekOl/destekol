@@ -1,3 +1,7 @@
+"""İlan fotoğrafı servisi: yükleme, doğrulama ve dosya temizliği.
+
+Katman: servis. Dosyalar veritabanında değil upload_dir klasöründe durur, veritabanında yalnız yolu tutulur.
+"""
 from __future__ import annotations
 
 import secrets
@@ -11,10 +15,12 @@ from api.repositories import listings as repo
 from api.schemas.listings import ListingOut
 from api.services import audit, listings
 
+# Fotoğrafların upload_dir altındaki alt klasörü.
 PHOTO_FOLDER = "listings"
 
 
 def save(ctx: Ctx, user: dict, listing_id: int, data: bytes) -> ListingOut:
+    """Fotoğrafı doğrular (boyut ve gerçek resim mi) ve kaydeder. İlan yeniden incelemeye döner, eski dosya silinir."""
     settings = ctx.settings
     if len(data) > settings.max_upload_bytes:
         raise AppError("upload.too_large", 413, mb=settings.max_upload_bytes // (1024 * 1024))
@@ -23,19 +29,21 @@ def save(ctx: Ctx, user: dict, listing_id: int, data: bytes) -> ListingOut:
         raise AppError("upload.not_image", 415)
     with transaction(ctx.conn):
         previous = listings.own_editable(ctx, user, listing_id)["photo_path"]
-        # Random file name: the server never trusts or reuses the name the client sent.
+        # Rastgele dosya adı: sunucu, istemcinin gönderdiği adı hiçbir zaman kullanmaz veya yeniden kullanmaz.
         path = f"{PHOTO_FOLDER}/{listing_id}-{secrets.token_hex(8)}{extension}"
         target = settings.upload_dir / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         repo.update(ctx.conn, listing_id, photo_path=path, updated_at=now_text(), **listings.review_state(ctx))
         audit.record(ctx, user["id"], "listing.photo_changed", listing_id=listing_id)
+    # Eski dosya işlem kaydedildikten sonra silinir: işlem geri alınırsa elde fotoğraf kalmaya devam eder.
     if previous:
         delete_files(ctx, [previous])
     return listings.out(ctx, listing_id, user)
 
 
 def detach_all(ctx: Ctx, owner_id: int) -> list[str]:
+    """Kişinin ilanlarından fotoğraf bağlantısını koparır ve silinecek dosya yollarını döndürür (hesap kapatılırken)."""
     rows = [r for r in repo.for_owner(ctx.conn, owner_id, None) if r["photo_path"]]
     for row in rows:
         repo.update(ctx.conn, row["id"], photo_path=None)
@@ -43,5 +51,6 @@ def detach_all(ctx: Ctx, owner_id: int) -> list[str]:
 
 
 def delete_files(ctx: Ctx, paths: list[str]) -> None:
+    """Dosyaları diskten siler. Dosya zaten yoksa hata vermez (missing_ok)."""
     for path in paths:
         (ctx.settings.upload_dir / path).unlink(missing_ok=True)

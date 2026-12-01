@@ -1,8 +1,16 @@
-"""Every user-facing server text. Code refers to keys only, so wording changes never touch logic."""
+"""Kullanıcıya gösterilen bütün sunucu metinleri. Kod yalnız anahtarlara başvurur, metin değişince mantık etkilenmez.
 
+Katman: yapılandırma. Dört tablo vardır: ERRORS (hata mesajları), DB_CONSTRAINTS (veritabanı kısıt hatasının hangi
+mesaja çevrileceği), TEXTS (mail ve sistem metinleri) ve NOTIFICATIONS (bildirim başlık ve gövdeleri).
+Süslü parantezli yerler ({seconds}, {title}) çalışma anında doldurulur. Ayrıca bu dosya tek yerde olduğu için
+dil eklemek veya sözleri düzeltmek tek dosyada yapılır.
+"""
+
+# Hata anahtarı -> kullanıcıya gösterilen mesaj. Anahtar "alan.durum" biçimindedir, AppError(key) bunu seçer.
 ERRORS: dict[str, str] = {
     "internal.conflict": "İşlem mevcut kayıtlarla çakışıyor.",
 
+    # Giriş ve hesap
     "auth.account_suspended": "Hesabınız askıya alınmış. Destek ekibiyle iletişime geçin.",
     "auth.bad_credentials": "E-posta veya parola hatalı.",
     "auth.bad_current_password": "Mevcut parola hatalı.",
@@ -18,6 +26,7 @@ ERRORS: dict[str, str] = {
     "account.admin_cannot_delete": "Yönetici hesabı buradan silinemez.",
     "phone.invalid": "Geçerli bir cep telefonu numarası girin (05XX XXX XX XX).",
 
+    # Doğrulama kodları
     "verify.required": "Bu işlem için önce hesap doğrulamasını tamamlayın.",
     "verify.already": "Bu bilgi zaten doğrulanmış.",
     "verify.unavailable": "Bu doğrulama yöntemi şu anda kullanılamıyor.",
@@ -29,19 +38,23 @@ ERRORS: dict[str, str] = {
     "verify.too_many_attempts": "Çok fazla hatalı deneme. Yeni kod isteyin.",
     "verify.wrong_code": "Kod hatalı. Kalan deneme: {left}.",
 
+    # Kimlik doğrulama
     "identity.already_submitted": "Kimlik başvurunuz zaten alınmış.",
     "identity.invalid_tckn": "T.C. kimlik numarası geçersiz.",
     "identity.tckn_in_use": "Bu T.C. kimlik numarası başka bir hesapta kullanılıyor.",
     "identity.not_pending": "Bu başvuru incelenmeyi beklemiyor.",
 
+    # Adres ve kullanıcı
     "address.not_found": "Adres bulunamadı.",
     "address.title_taken": "Bu adla kayıtlı bir adresiniz var.",
     "user.not_found": "Kullanıcı bulunamadı.",
     "user.cannot_change_admin": "Yönetici hesabının durumu buradan değiştirilemez.",
 
+    # Kategori
     "category.not_found": "Kategori bulunamadı.",
     "category.taken": "Bu kod veya adla bir kategori zaten var.",
 
+    # İlan, fotoğraf ve kota
     "listing.not_found": "İlan bulunamadı.",
     "listing.not_owner": "Bu ilan size ait değil.",
     "listing.not_editable": "Yalnızca yayındaki ilanlar değiştirilebilir.",
@@ -57,6 +70,7 @@ ERRORS: dict[str, str] = {
     "upload.not_image": "Yalnızca JPG, PNG veya WEBP fotoğraf yüklenebilir.",
     "quota.exceeded": "Haftalık başvuru hakkınız doldu. Kota, son {days} güne göre yenilenir.",
 
+    # Talep (request.* anahtarlarının bir kısmı trigger tarafından fırlatılır)
     "request.not_found": "Talep bulunamadı.",
     "request.own_listing": "Kendi ilanınıza talepte bulunamazsınız.",
     "request.listing_unavailable": "Bu ilan şu anda talep kabul etmiyor.",
@@ -72,6 +86,7 @@ ERRORS: dict[str, str] = {
     "request.immutable": "Talebin ilanı, sahibi ve adedi değiştirilemez.",
     "request.cannot_delete": "Talep silinemez, iptal edilebilir.",
 
+    # Buluşma ve mesajlaşma
     "meeting.not_approved": "Buluşma yalnızca onaylanmış talepte planlanır.",
     "meeting.in_past": "Buluşma zamanı saat dilimi içermeli ve gelecekte olmalı.",
     "meeting.not_found": "Planlanmış bir buluşma yok.",
@@ -79,12 +94,14 @@ ERRORS: dict[str, str] = {
     "safe_point.not_found": "Güvenli nokta bulunamadı.",
     "message.closed": "Bu görüşme kapandı.",
 
+    # Teslim kodu
     "handover.receiver_only": "Teslim kodunu yalnızca teslim alan kişi görebilir.",
     "handover.not_ready": "Teslim kodu, talep onaylandığında oluşur.",
     "handover.code_required": "Teslim, kod doğrulanmadan tamamlanamaz.",
     "handover.invalid_code": "Kod geçersiz veya bu teslime ait değil.",
     "handover.locked": "Çok fazla hatalı deneme. {seconds} saniye sonra tekrar deneyin.",
 
+    # Değerlendirme, şikayet, bildirim ve denetim
     "rating.not_completed": "Değerlendirme teslim tamamlandıktan sonra yapılır.",
     "rating.already": "Bu teslimi zaten değerlendirdiniz.",
     "report.self": "Kendinizi şikâyet edemezsiniz.",
@@ -95,16 +112,18 @@ ERRORS: dict[str, str] = {
     "audit.append_only": "Denetim kaydı değiştirilemez.",
 }
 
-# Triggers raise 'destekol:<error key>'.
+# Trigger'lar hatayı 'destekol:<hata anahtarı>' metniyle fırlatır (0007_triggers.sql). Önek, kendi hatamızı
+# SQLite'ın başka hatalarından ayırmak için kullanılır.
 DB_TRIGGER_PREFIX = "destekol:"
 
-# SQLite constraint text -> error key. The constraint itself is the check, so two simultaneous requests
-# cannot both pass a "does it exist?" query and then collide.
+# SQLite kısıt hata metni -> hata anahtarı. Denetimi kısıtın kendisi yapar: iki eşzamanlı istek "var mı?"
+# sorgusundan birlikte geçip sonra çakışamaz, ikincisi veritabanı seviyesinde reddedilir.
 DB_CONSTRAINTS: dict[str, str] = {
     "UNIQUE constraint failed: users.email": "auth.email_taken",
     "UNIQUE constraint failed: users.phone": "auth.phone_taken",
-    "UNIQUE constraint failed: users.edu_email": "verify.edu_taken",
-    "UNIQUE constraint failed: users.tc_hash": "identity.tckn_in_use",
+    "UNIQUE constraint failed: user_verifications.channel, user_verifications.target": "verify.edu_taken",
+    "UNIQUE constraint failed: identity_applications.tc_hash": "identity.tckn_in_use",
+    "UNIQUE constraint failed: identity_applications.user_id": "identity.already_submitted",
     "UNIQUE constraint failed: addresses.user_id, addresses.title": "address.title_taken",
     "UNIQUE constraint failed: categories.code": "category.taken",
     "UNIQUE constraint failed: categories.name": "category.taken",
@@ -113,6 +132,7 @@ DB_CONSTRAINTS: dict[str, str] = {
     "UNIQUE constraint failed: reports.reporter_id, reports.target_type, reports.target_id": "report.duplicate",
 }
 
+# Mail ve sistem metinleri (hata veya bildirim olmayan sabit yazılar).
 TEXTS: dict[str, str] = {
     "code.subject": "Destekol doğrulama kodu",
     "code.body": "Destekol doğrulama kodunuz: {code}. Kod {minutes} dakika geçerlidir. Kimseyle paylaşmayın.",
@@ -122,6 +142,7 @@ TEXTS: dict[str, str] = {
     "account.deleted_last_name": "Kullanıcı",
 }
 
+# Bildirim türü -> başlık ve gövde. {title} gibi yerler bildirim üretilirken doldurulur (services/notifications.py).
 NOTIFICATIONS: dict[str, dict[str, str]] = {
     "user.welcome": {"title": "Destekol'a hoş geldiniz",
                      "body": "İlan verip talepte bulunmak için hesabınızı doğrulayın."},
