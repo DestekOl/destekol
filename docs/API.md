@@ -72,7 +72,7 @@ sequenceDiagram
 
 ## Destekol_Example istemcilerinden farklar
 
-Web ve mobil istemci bağlanırken değişecekler:
+`app/` içindeki Flutter uygulaması bu API'yi kullanır. Example'ın eski web ve mobil istemcisi bağlanacaksa değişecekler:
 
 | Example | Burada |
 | --- | --- |

@@ -11,6 +11,8 @@ erDiagram
     users ||--o{ listings : "owns"
     users ||--o{ requests : "makes"
     users ||--o{ verification_codes : "receives"
+    users ||--o{ user_verifications : "proves"
+    users ||--o{ identity_applications : "submits"
     users ||--o{ quota_uses : "spends"
     users ||--o{ notifications : "receives"
     users ||--o{ user_badges : "earns"
@@ -33,7 +35,6 @@ erDiagram
         text phone UK
         text password_hash "scrypt + salt"
         text role "USER, ADMIN"
-        text identity_status
         text tc_hash UK "HMAC, numara saklanmaz"
         int given_count "trigger"
         int received_count "trigger"
@@ -59,6 +60,19 @@ erDiagram
         int id PK
         text key "renk"
         text value "siyah"
+    }
+    user_verifications {
+        int user_id PK
+        text channel PK "email, phone, edu"
+        text target
+        text verified_at
+    }
+    identity_applications {
+        int id PK
+        int user_id FK
+        text status "PENDING, APPROVED, REJECTED"
+        text tc_hash UK
+        int reviewed_by FK
     }
     listing_tags {
         int listing_id PK
@@ -98,6 +112,7 @@ Diyagramda sade kalsın diye her tablonun yalnızca önemli kolonları var; tama
 | `review_status` ve `status` ayrı | "Yönetici onayladı mı?" ile "ilan yaşamının neresinde?" bağımsız sorulardır (ilk şemadaki `Onay_Durumu` / `Ilan_Durumu` ayrımı korunmuştur). |
 | Silme yok, durum var | Talep silmek stoğu ve geçmişi bozuyordu. Hesap silmede kişisel veri anonimleştirilir, teslim geçmişi kalır (KVKK). |
 | Sayaçlar yalnızca tetikleyiciyle | `v_counter_drift` ve `v_stock_drift` her zaman boş olmalı; her API testinden sonra denetlenir. |
+| Onaylar `users` içinde değil: `user_verifications`, `identity_applications` | Çoğu kişide boş kalan 11 kolon kalktı, reddedilen kimlik başvurusu yenisiyle ezilmiyor, kararı kimin verdiği satırda duruyor. Okuyan kod `v_users` görünümünü kullanır, API cevabı değişmedi. |
 | `handovers` ayrı tablo | Doğru kod okutulmadan (`used_at`) talep `DELIVERED` olamaz; kural veritabanındadır. |
 | Puan katsayısı `point_rules` tablosunda | Tetikleyici kodu değişmeden ödül değişebilir. |
 
@@ -144,4 +159,5 @@ stateDiagram-v2
 | Teslim | `trg_requests_deliver_guard`, `trg_handovers_insert_guard`, `trg_delivery_statistics` | Kodsuz teslim yok; puan ve sayaç |
 | Buluşma | `trg_meetings_insert_guard`, `trg_meeting_completed`, `trg_meeting_cancelled` | Buluşma talebi izler |
 | Taraflar | `trg_messages_insert_guard`, `trg_ratings_insert_guard` | Yalnız taraflar mesaj atar, teslimden sonra puanlar |
+| Onay | `trg_users_contact_changed`, `trg_verifications_insert_guard`, `trg_identity_review_guard` | Adres değişince doğrulama düşer; yalnız kayıtlı adres doğrulanır; sonuçlanan başvuru değişmez |
 | Denetim | `trg_audit_no_update`, `trg_audit_no_delete` | Kayıt yalnızca eklenir |

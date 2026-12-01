@@ -11,6 +11,7 @@
      "system"
     ],
     "summary": "Health",
+    "description": "Sağlık denetimi: veritabanına basit bir sorgu atar, cevap verebiliyorsa uygulama sağlıklıdır.",
     "operationId": "health_api_v1_health_get",
     "responses": {
      "200": {
@@ -36,7 +37,7 @@
      "system"
     ],
     "summary": "Meta",
-    "description": "Shared catalogue: web and mobile draw their forms and filters from this one answer.",
+    "description": "Ortak katalog: web ve mobil uygulama form ve filtrelerini bu tek cevaptan çizer (kategoriler, rozetler, iller, kurallar).\n\nKurallar bölümü (kota, doğrulama, boyut sınırı) ayardan gelir: istemci aynı sayıyı elle yazmak zorunda kalmaz.",
     "operationId": "meta_api_v1_meta_get",
     "responses": {
      "200": {
@@ -60,6 +61,7 @@
      "auth"
     ],
     "summary": "Register",
+    "description": "Yeni hesap açar ve giriş yapılmış halde oturum anahtarını döndürür. KVKK onayı zorunludur.",
     "operationId": "register_api_v1_auth_register_post",
     "requestBody": {
      "content": {
@@ -101,6 +103,7 @@
      "auth"
     ],
     "summary": "Login",
+    "description": "E-posta ve parolayla giriş yapar. Çok sayıda hatalı denemeden sonra geçici olarak kilitlenir (429).",
     "operationId": "login_api_v1_auth_login_post",
     "requestBody": {
      "content": {
@@ -142,6 +145,7 @@
      "auth"
     ],
     "summary": "Me",
+    "description": "Giriş yapan kişinin hesap bilgisi ve eksik doğrulamaları.",
     "operationId": "me_api_v1_auth_me_get",
     "responses": {
      "200": {
@@ -166,6 +170,7 @@
      "auth"
     ],
     "summary": "Update Me",
+    "description": "Ad, soyad, telefon veya e-postayı günceller. Telefon veya e-posta değişirse yeniden doğrulama gerekir.",
     "operationId": "update_me_api_v1_auth_me_patch",
     "requestBody": {
      "content": {
@@ -212,6 +217,7 @@
      "auth"
     ],
     "summary": "Delete Me",
+    "description": "Hesabı kapatır (KVKK silme hakkı): kişisel veri silinir, ilanlar kaldırılır, talepler iptal edilir. Parola ister.",
     "operationId": "delete_me_api_v1_auth_me_delete_post",
     "requestBody": {
      "content": {
@@ -251,7 +257,7 @@
      "auth"
     ],
     "summary": "Change Password",
-    "description": "Signs out every other device; the response carries a new token for this one.",
+    "description": "Parolayı değiştirir. Diğer bütün cihazlardaki oturumlar kapanır, cevap bu cihaz için yeni bir anahtar taşır.",
     "operationId": "change_password_api_v1_auth_password_post",
     "requestBody": {
      "content": {
@@ -298,7 +304,7 @@
      "auth"
     ],
     "summary": "Forgot Password",
-    "description": "Always 202, whether the account exists or not.",
+    "description": "Parola sıfırlama kodu ister. Hesap var olsun olmasın her zaman 202 döner: cevaptan e-postanın kayıtlı olduğu anlaşılmasın.",
     "operationId": "forgot_password_api_v1_auth_password_forgot_post",
     "requestBody": {
      "content": {
@@ -340,6 +346,7 @@
      "auth"
     ],
     "summary": "Reset Password",
+    "description": "E-postadaki kodla yeni parola belirler. Başarılı olunca eski oturumlar kapanır.",
     "operationId": "reset_password_api_v1_auth_password_reset_post",
     "requestBody": {
      "content": {
@@ -374,6 +381,7 @@
      "verification"
     ],
     "summary": "Send Code",
+    "description": "Doğrulama kodu gönderir. channel: email, phone veya edu (öğrenci e-postası, gövdede email gerekir).",
     "operationId": "send_code_api_v1_verify__channel__send_post",
     "security": [
      {
@@ -443,6 +451,7 @@
      "verification"
     ],
     "summary": "Confirm Code",
+    "description": "Gelen kodu doğrular. Yanlış deneme sayısı sınırlıdır.",
     "operationId": "confirm_code_api_v1_verify__channel__confirm_post",
     "security": [
      {
@@ -505,6 +514,7 @@
      "verification"
     ],
     "summary": "Submit Identity",
+    "description": "T.C. kimlik başvurusu yapar. Numara yalnız özet olarak saklanır, başvuruyu bir yönetici inceler.",
     "operationId": "submit_identity_api_v1_identity_post",
     "requestBody": {
      "content": {
@@ -551,6 +561,7 @@
      "addresses"
     ],
     "summary": "List Addresses",
+    "description": "Kişinin kayıtlı adresleri (varsayılan olan en üstte).",
     "operationId": "list_addresses_api_v1_addresses_get",
     "responses": {
      "200": {
@@ -579,6 +590,7 @@
      "addresses"
     ],
     "summary": "Create Address",
+    "description": "Yeni adres ekler. İlk adres otomatik varsayılan olur.",
     "operationId": "create_address_api_v1_addresses_post",
     "requestBody": {
      "content": {
@@ -625,6 +637,7 @@
      "addresses"
     ],
     "summary": "Update Address",
+    "description": "Adresi günceller (yalnız kendi adresi).",
     "operationId": "update_address_api_v1_addresses__address_id__put",
     "security": [
      {
@@ -680,6 +693,7 @@
      "addresses"
     ],
     "summary": "Delete Address",
+    "description": "Adresi siler. Varsayılan silinirse başka bir adres varsayılan olur.",
     "operationId": "delete_address_api_v1_addresses__address_id__delete",
     "security": [
      {
@@ -720,6 +734,7 @@
      "listings"
     ],
     "summary": "List Categories",
+    "description": "Aktif kategoriler (ilan formu ve filtre için).",
     "operationId": "list_categories_api_v1_categories_get",
     "responses": {
      "200": {
@@ -745,7 +760,7 @@
      "listings"
     ],
     "summary": "Popular Tags",
-    "description": "Most used tags, for suggestions in the listing form and filters.",
+    "description": "En çok kullanılan etiketler: ilan formundaki öneriler ve filtreler için. Kategori ve anahtara göre daraltılabilir.",
     "operationId": "popular_tags_api_v1_tags_get",
     "parameters": [
      {
@@ -815,6 +830,7 @@
      "listings"
     ],
     "summary": "Search",
+    "description": "Herkese açık ilan araması: yalnız onaylı, yayında ve süresi dolmamış ilanlar.\n\nq başlık, açıklama ve etiketlerde arar. tag=renk:siyah biçiminde tekrarlanabilir, hepsi eşleşmelidir.\nlat, lon ve radius_km verilirse yakından uzağa sıralanır ve yarıçap dışındakiler elenir. Konum herkese yuvarlanmış gelir.",
     "operationId": "search_api_v1_listings_get",
     "security": [
      {
@@ -1028,6 +1044,7 @@
      "listings"
     ],
     "summary": "Create",
+    "description": "İlan oluşturur (bağış veya ihtiyaç). İnceleme açıksa ilan yönetici onayına düşer. İhtiyaç ilanı haftalık kotadan düşer.",
     "operationId": "create_api_v1_listings_post",
     "security": [
      {
@@ -1074,6 +1091,7 @@
      "listings"
     ],
     "summary": "Mine",
+    "description": "Kişinin kendi ilanları (onay bekleyen ve kapanmış olanlar dahil).",
     "operationId": "mine_api_v1_listings_mine_get",
     "security": [
      {
@@ -1140,6 +1158,7 @@
      "listings"
     ],
     "summary": "My Quota",
+    "description": "Haftalık başvuru kotası: kullanılan, kalan ve (doluysa) yenilenme zamanı.",
     "operationId": "my_quota_api_v1_quota_get",
     "responses": {
      "200": {
@@ -1166,6 +1185,7 @@
      "listings"
     ],
     "summary": "Detail",
+    "description": "İlan ayrıntısı. Onaysız veya kaldırılmış ilan yalnız sahibi ve yöneticiye görünür, diğerlerine 404 döner.",
     "operationId": "detail_api_v1_listings__listing_id__get",
     "security": [
      {
@@ -1211,6 +1231,7 @@
      "listings"
     ],
     "summary": "Update",
+    "description": "İlanı düzenler (yalnız sahibi). İçerik değişirse ilan yeniden onaya girer.",
     "operationId": "update_api_v1_listings__listing_id__patch",
     "security": [
      {
@@ -1268,6 +1289,7 @@
      "listings"
     ],
     "summary": "Close",
+    "description": "İlanı kapatır (yalnız sahibi). Bekleyen talepler reddedilir, onaylı anlaşmalar sürer.",
     "operationId": "close_api_v1_listings__listing_id__close_post",
     "security": [
      {
@@ -1315,6 +1337,7 @@
      "listings"
     ],
     "summary": "Upload Photo",
+    "description": "İlana fotoğraf yükler (JPG, PNG veya WEBP, boyut sınırlı). İlan yeniden incelemeye girer.",
     "operationId": "upload_photo_api_v1_listings__listing_id__photo_post",
     "security": [
      {
@@ -1372,6 +1395,7 @@
      "requests"
     ],
     "summary": "Create",
+    "description": "İlana talep gönderir. Kendi ilanına, stoktan fazla adede veya zaten açık talebi olduğu ilana talep gönderilemez.",
     "operationId": "create_api_v1_listings__listing_id__requests_post",
     "security": [
      {
@@ -1429,6 +1453,7 @@
      "requests"
     ],
     "summary": "My Request",
+    "description": "Kişinin bu ilana yaptığı son talep. Hiç talep yoksa null döner.",
     "operationId": "my_request_api_v1_listings__listing_id__my_request_get",
     "security": [
      {
@@ -1484,7 +1509,7 @@
      "requests"
     ],
     "summary": "My Requests",
-    "description": "incoming = requests on my listings, outgoing = requests I made.",
+    "description": "Taleplerim. incoming: ilanlarıma gelenler, outgoing: benim gönderdiklerim. scope: active (açık), history (kapanmış) veya all.",
     "operationId": "my_requests_api_v1_requests_get",
     "security": [
      {
@@ -1573,6 +1598,7 @@
      "requests"
     ],
     "summary": "Detail",
+    "description": "Talep ayrıntısı. Yalnız talebin iki tarafı görebilir, diğerleri 404 alır.",
     "operationId": "detail_api_v1_requests__request_id__get",
     "security": [
      {
@@ -1620,6 +1646,7 @@
      "requests"
     ],
     "summary": "Decide",
+    "description": "İlan sahibi bekleyen talebi kabul (APPROVE) veya reddeder (REJECT). Kabulde stok ayrılır ve teslim kodu oluşur.",
     "operationId": "decide_api_v1_requests__request_id__decision_post",
     "security": [
      {
@@ -1677,6 +1704,7 @@
      "requests"
     ],
     "summary": "Cancel",
+    "description": "Talebi iptal eder. Onaylı talepte stok ilana geri döner ve teslim kodu geçersiz olur.",
     "operationId": "cancel_api_v1_requests__request_id__cancel_post",
     "security": [
      {
@@ -1724,7 +1752,7 @@
      "handover"
     ],
     "summary": "Handover Code",
-    "description": "QR and PIN, visible only to the receiver.",
+    "description": "Teslim kodu (QR ve PIN). Yalnız teslim alan kişi görebilir, veren göremez.",
     "operationId": "handover_code_api_v1_requests__request_id__handover_get",
     "security": [
      {
@@ -1772,7 +1800,7 @@
      "handover"
     ],
     "summary": "Complete",
-    "description": "The giver sends the scanned QR text, or the PIN together with request_id.",
+    "description": "Veren, okuttuğu QR metnini veya PIN ile birlikte request_id gönderir. Doğruysa teslim tamamlanır, puan ve rozet işlenir.",
     "operationId": "complete_api_v1_handover_post",
     "requestBody": {
      "content": {
@@ -1819,6 +1847,7 @@
      "meetings"
     ],
     "summary": "Safe Points",
+    "description": "Aktif güvenli buluşma noktaları (isteğe bağlı şehre göre).",
     "operationId": "safe_points_api_v1_safe_points_get",
     "parameters": [
      {
@@ -1872,7 +1901,7 @@
      "meetings"
     ],
     "summary": "Suggestions",
-    "description": "Nearest safe points to the midpoint between both sides.",
+    "description": "İki tarafın adresleri arasındaki orta noktaya en yakın güvenli noktalar.",
     "operationId": "suggestions_api_v1_requests__request_id__safe_points_get",
     "security": [
      {
@@ -1924,6 +1953,7 @@
      "meetings"
     ],
     "summary": "Plan Meeting",
+    "description": "Buluşma noktasını ve isteğe bağlı saati belirler. Yalnız onaylı talepte yapılabilir.",
     "operationId": "plan_meeting_api_v1_requests__request_id__meeting_post",
     "security": [
      {
@@ -1981,6 +2011,7 @@
      "meetings"
     ],
     "summary": "No Show",
+    "description": "Karşı taraf buluşmaya gelmedi bildirimi. Buluşma saatinden sonra belirli süre geçmişse talep iptal olur ve stok geri döner.",
     "operationId": "no_show_api_v1_requests__request_id__no_show_post",
     "security": [
      {
@@ -2028,7 +2059,7 @@
      "messages"
     ],
     "summary": "Conversation",
-    "description": "Reading the conversation marks the other side's messages as read.",
+    "description": "Yazışmayı açar. Okumak, karşı tarafın mesajlarını okundu yapar.",
     "operationId": "conversation_api_v1_requests__request_id__messages_get",
     "security": [
      {
@@ -2078,6 +2109,7 @@
      "messages"
     ],
     "summary": "Send Message",
+    "description": "Mesaj gönderir. Reddedilmiş veya iptal edilmiş talepte yazışma kapalıdır (409).",
     "operationId": "send_message_api_v1_requests__request_id__messages_post",
     "security": [
      {
@@ -2135,6 +2167,7 @@
      "trust"
     ],
     "summary": "Ratings",
+    "description": "Talepteki değerlendirme durumu. Karşı tarafın yorumu, siz de puanlayana kadar görünmez.",
     "operationId": "ratings_api_v1_requests__request_id__ratings_get",
     "security": [
      {
@@ -2180,6 +2213,7 @@
      "trust"
     ],
     "summary": "Rate",
+    "description": "Teslimden sonra karşı tarafı 1-5 puanla değerlendirir (talep başına bir kez).",
     "operationId": "rate_api_v1_requests__request_id__ratings_post",
     "security": [
      {
@@ -2237,6 +2271,7 @@
      "trust"
     ],
     "summary": "Profile",
+    "description": "Herkese açık profil: puan özeti, bağış sayıları, rozetler ve son yorumlar. Giriş gerekmez.",
     "operationId": "profile_api_v1_users__user_id__profile_get",
     "parameters": [
      {
@@ -2279,6 +2314,7 @@
      "trust"
     ],
     "summary": "Report",
+    "description": "İlan veya kullanıcıyı şikayet eder. Kendini şikayet edemez, aynı hedefe ikinci açık şikayet açılamaz.",
     "operationId": "report_api_v1_reports_post",
     "requestBody": {
      "content": {
@@ -2325,6 +2361,7 @@
      "notifications"
     ],
     "summary": "Inbox",
+    "description": "Bildirim kutusu, en yeni üstte. unread_only=true ise yalnız okunmamışlar.",
     "operationId": "inbox_api_v1_notifications_get",
     "security": [
      {
@@ -2389,6 +2426,7 @@
      "notifications"
     ],
     "summary": "Unread Count",
+    "description": "Okunmamış bildirim sayısı (uygulama simgesindeki rozet için).",
     "operationId": "unread_count_api_v1_notifications_unread_count_get",
     "responses": {
      "200": {
@@ -2415,6 +2453,7 @@
      "notifications"
     ],
     "summary": "Mark All Read",
+    "description": "Bütün bildirimleri okundu yapar.",
     "operationId": "mark_all_read_api_v1_notifications_read_all_post",
     "responses": {
      "204": {
@@ -2434,6 +2473,7 @@
      "notifications"
     ],
     "summary": "Mark Read",
+    "description": "Tek bildirimi okundu yapar.",
     "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
     "security": [
      {
@@ -2474,6 +2514,7 @@
      "admin"
     ],
     "summary": "Overview",
+    "description": "Pano özeti: kullanıcı, ilan, talep, teslim ve açık şikayet sayıları.",
     "operationId": "overview_api_v1_admin_overview_get",
     "responses": {
      "200": {
@@ -2502,6 +2543,7 @@
      "admin"
     ],
     "summary": "Audit Log",
+    "description": "Denetim kaydı: kim, ne zaman, ne yaptı. En yeni üstte, isteğe bağlı olay türüne göre süzülür.",
     "operationId": "audit_log_api_v1_admin_audit_get",
     "security": [
      {
@@ -2572,6 +2614,7 @@
      "admin"
     ],
     "summary": "Users",
+    "description": "Kullanıcı araması (ad, e-posta, telefon) ve hesap veya kimlik durumuna göre süzme.",
     "operationId": "users_api_v1_admin_users_get",
     "security": [
      {
@@ -2673,6 +2716,7 @@
      "admin"
     ],
     "summary": "Set User Status",
+    "description": "Hesabı askıya alır veya yeniden açar. Askıda oturumlar iptal edilir, ilanlar ve talepler kapatılır.",
     "operationId": "set_user_status_api_v1_admin_users__user_id__status_post",
     "security": [
      {
@@ -2730,6 +2774,7 @@
      "admin"
     ],
     "summary": "Review Identity",
+    "description": "Bekleyen kimlik başvurusunu onaylar veya reddeder. Onay kotayı artırır ve rozet kazandırır.",
     "operationId": "review_identity_api_v1_admin_identity__user_id__review_post",
     "security": [
      {
@@ -2787,6 +2832,7 @@
      "admin"
     ],
     "summary": "Admin Listings",
+    "description": "İlanlar, onay durumu (PENDING gibi) ve yaşam durumuna göre süzülür. İnceleme kuyruğu için kullanılır.",
     "operationId": "admin_listings_api_v1_admin_listings_get",
     "security": [
      {
@@ -2890,6 +2936,7 @@
      "admin"
     ],
     "summary": "Review Listing",
+    "description": "İlanı onaylar veya reddeder. Reddederken gerekçe zorunludur ve ilan sahibine bildirilir.",
     "operationId": "review_listing_api_v1_admin_listings__listing_id__review_post",
     "security": [
      {
@@ -2947,6 +2994,7 @@
      "admin"
     ],
     "summary": "Remove Listing",
+    "description": "İlanı kaldırır: bekleyen talepler reddedilir, onaylı anlaşmalar iptal edilir, sahibi gerekçeyle bilgilendirilir.",
     "operationId": "remove_listing_api_v1_admin_listings__listing_id__remove_post",
     "security": [
      {
@@ -3004,6 +3052,7 @@
      "admin"
     ],
     "summary": "Admin Categories",
+    "description": "Pasifler dahil bütün kategoriler.",
     "operationId": "admin_categories_api_v1_admin_categories_get",
     "responses": {
      "200": {
@@ -3032,6 +3081,7 @@
      "admin"
     ],
     "summary": "Create Category",
+    "description": "Yeni kategori ekler. Kod ve ad tekil olmalıdır.",
     "operationId": "create_category_api_v1_admin_categories_post",
     "requestBody": {
      "content": {
@@ -3078,6 +3128,7 @@
      "admin"
     ],
     "summary": "Update Category",
+    "description": "Kategoriyi günceller (pasife almak için active=false).",
     "operationId": "update_category_api_v1_admin_categories__category_id__put",
     "security": [
      {
@@ -3135,6 +3186,7 @@
      "admin"
     ],
     "summary": "Admin Safe Points",
+    "description": "Pasifler dahil bütün güvenli noktalar.",
     "operationId": "admin_safe_points_api_v1_admin_safe_points_get",
     "security": [
      {
@@ -3191,6 +3243,7 @@
      "admin"
     ],
     "summary": "Create Safe Point",
+    "description": "Yeni güvenli buluşma noktası ekler.",
     "operationId": "create_safe_point_api_v1_admin_safe_points_post",
     "security": [
      {
@@ -3237,6 +3290,7 @@
      "admin"
     ],
     "summary": "Update Safe Point",
+    "description": "Güvenli noktayı günceller (kapatmak için active=false, silinmez).",
     "operationId": "update_safe_point_api_v1_admin_safe_points__point_id__put",
     "security": [
      {
@@ -3294,6 +3348,7 @@
      "admin"
     ],
     "summary": "Reports",
+    "description": "Şikayet kuyruğu. Çok kişi tarafından şikayet edilen kullanıcılar üstte gelir.",
     "operationId": "reports_api_v1_admin_reports_get",
     "security": [
      {
@@ -3357,6 +3412,7 @@
      "admin"
     ],
     "summary": "Resolve Report",
+    "description": "Şikayeti çözer veya reddeder (not zorunlu). Şikayet eden kişiye bildirim gider.",
     "operationId": "resolve_report_api_v1_admin_reports__report_id__resolve_post",
     "security": [
      {
@@ -3424,7 +3480,8 @@
     "required": [
      "password"
     ],
-    "title": "AccountDelete"
+    "title": "AccountDelete",
+    "description": "Hesap kapatma isteği. Yanlışlıkla veya çalınmış oturumla silinmesin diye parola istenir."
    },
    "AddressIn": {
     "properties": {
@@ -3494,7 +3551,8 @@
      "latitude",
      "longitude"
     ],
-    "title": "AddressIn"
+    "title": "AddressIn",
+    "description": "Adres oluşturma ve güncelleme gövdesi. Koordinatlar harita seçiminden gelir."
    },
    "AddressOut": {
     "properties": {
@@ -3569,7 +3627,8 @@
      "longitude",
      "id"
     ],
-    "title": "AddressOut"
+    "title": "AddressOut",
+    "description": "Adres cevabı: AddressIn alanları artı id."
    },
    "AdminUserOut": {
     "properties": {
@@ -3793,7 +3852,8 @@
      "received_count",
      "created_at"
     ],
-    "title": "AdminUserOut"
+    "title": "AdminUserOut",
+    "description": "Yönetici paneli kullanıcı satırı: yöneticiye tam telefon ve kimlik başvuru bilgileri açılır."
    },
    "AuditOut": {
     "properties": {
@@ -3859,7 +3919,8 @@
      "ip_address",
      "created_at"
     ],
-    "title": "AuditOut"
+    "title": "AuditOut",
+    "description": "Denetim kaydı satırı. detail, olayın ayrıntısını anahtar/değer olarak taşır (JSON)."
    },
    "BadgeOut": {
     "properties": {
@@ -3878,7 +3939,8 @@
      "code",
      "awarded_at"
     ],
-    "title": "BadgeOut"
+    "title": "BadgeOut",
+    "description": "Kazanılmış rozet: kodu ve kazanma anı. Etiket ve simge /meta kataloğundadır."
    },
    "Body_upload_photo_api_v1_listings__listing_id__photo_post": {
     "properties": {
@@ -3942,7 +4004,8 @@
      "code",
      "name"
     ],
-    "title": "CategoryIn"
+    "title": "CategoryIn",
+    "description": "Kategori oluşturma gövdesi (yönetici). code büyük harfli kısa kimliktir, ör. FOOD."
    },
    "CategoryOut": {
     "properties": {
@@ -3997,7 +4060,8 @@
      "name",
      "id"
     ],
-    "title": "CategoryOut"
+    "title": "CategoryOut",
+    "description": "Kategori cevabı: CategoryIn alanları artı id."
    },
    "CodeConfirmIn": {
     "properties": {
@@ -4012,7 +4076,8 @@
     "required": [
      "code"
     ],
-    "title": "CodeConfirmIn"
+    "title": "CodeConfirmIn",
+    "description": "Kodu onaylama isteği."
    },
    "CodeSendIn": {
     "properties": {
@@ -4030,7 +4095,8 @@
      }
     },
     "type": "object",
-    "title": "CodeSendIn"
+    "title": "CodeSendIn",
+    "description": "Doğrulama kodu isteği."
    },
    "CodeSendOut": {
     "properties": {
@@ -4060,7 +4126,8 @@
      "sent_to",
      "expires_at"
     ],
-    "title": "CodeSendOut"
+    "title": "CodeSendOut",
+    "description": "Kodun nereye gönderildiği ve ne zamana kadar geçerli olduğu."
    },
    "DecisionIn": {
     "properties": {
@@ -4077,7 +4144,8 @@
     "required": [
      "decision"
     ],
-    "title": "DecisionIn"
+    "title": "DecisionIn",
+    "description": "İlan sahibinin talebe kararı: kabul veya ret."
    },
    "ForgotOut": {
     "properties": {
@@ -4094,7 +4162,8 @@
      }
     },
     "type": "object",
-    "title": "ForgotOut"
+    "title": "ForgotOut",
+    "description": "Parolamı unuttum cevabı. E-posta kayıtlı olsun olmasın aynı cevap döner: hesap varlığı sızdırılmaz."
    },
    "HTTPValidationError": {
     "properties": {
@@ -4133,7 +4202,8 @@
     "required": [
      "code"
     ],
-    "title": "HandoverIn"
+    "title": "HandoverIn",
+    "description": "Teslim kodunu girme isteği: QR içeriği veya 6 haneli PIN."
    },
    "HandoverOut": {
     "properties": {
@@ -4156,7 +4226,8 @@
      "pin",
      "qr_svg"
     ],
-    "title": "HandoverOut"
+    "title": "HandoverOut",
+    "description": "Alıcıya gösterilen teslim kodu: QR içeriği, elle girilecek PIN ve çizilmiş QR (SVG)."
    },
    "IdentityIn": {
     "properties": {
@@ -4192,7 +4263,8 @@
      "last_name",
      "birth_year"
     ],
-    "title": "IdentityIn"
+    "title": "IdentityIn",
+    "description": "Kimlik başvurusu. T.C. numarası yalnız doğrulama ve özet için kullanılır, düz haliyle saklanmaz."
    },
    "IdentityReviewIn": {
     "properties": {
@@ -4221,7 +4293,8 @@
     "required": [
      "decision"
     ],
-    "title": "IdentityReviewIn"
+    "title": "IdentityReviewIn",
+    "description": "Yöneticinin kimlik başvurusu kararı. Ret notu kullanıcıya bildirim olarak gider."
    },
    "ListingIn": {
     "properties": {
@@ -4311,7 +4384,8 @@
      "title",
      "address_id"
     ],
-    "title": "ListingIn"
+    "title": "ListingIn",
+    "description": "Yeni ilan gövdesi. Aynı gövde hem bağış (OFFER) hem ihtiyaç (NEED) ilanı için kullanılır."
    },
    "ListingOut": {
     "properties": {
@@ -4511,7 +4585,8 @@
      "owner",
      "is_mine"
     ],
-    "title": "ListingOut"
+    "title": "ListingOut",
+    "description": "İlan cevabı: ilan, kategori adı, etiketler, sahibi ve bakana göre ayarlanmış konum."
    },
    "ListingPage": {
     "properties": {
@@ -4532,7 +4607,8 @@
      "items",
      "total"
     ],
-    "title": "ListingPage"
+    "title": "ListingPage",
+    "description": "Sayfalanmış ilan listesi: sayfadaki ilanlar ve toplam sonuç sayısı."
    },
    "ListingUpdate": {
     "properties": {
@@ -4608,7 +4684,8 @@
      }
     },
     "type": "object",
-    "title": "ListingUpdate"
+    "title": "ListingUpdate",
+    "description": "İlan düzenleme gövdesi. Yalnız gönderilen alanlar değişir. Tür, kategori ve adres değiştirilemez."
    },
    "LoginIn": {
     "properties": {
@@ -4629,7 +4706,8 @@
      "email",
      "password"
     ],
-    "title": "LoginIn"
+    "title": "LoginIn",
+    "description": "Giriş isteği. Parola için yalnız üst sınır vardır: eski veya kısa parolalı hesap da girebilsin."
    },
    "MeOut": {
     "properties": {
@@ -4780,7 +4858,8 @@
      "can_transact",
      "created_at"
     ],
-    "title": "MeOut"
+    "title": "MeOut",
+    "description": "Giriş yapan kişinin kendi hesabı. Telefon maskelidir, parola özeti hiç yer almaz."
    },
    "MeetingIn": {
     "properties": {
@@ -4805,7 +4884,8 @@
     "required": [
      "safe_point_id"
     ],
-    "title": "MeetingIn"
+    "title": "MeetingIn",
+    "description": "Buluşma planı: seçilen güvenli nokta ve isteğe bağlı saat (saat dilimi şart)."
    },
    "MeetingOut": {
     "properties": {
@@ -4858,7 +4938,8 @@
      "absent_user_id",
      "safe_point"
     ],
-    "title": "MeetingOut"
+    "title": "MeetingOut",
+    "description": "Buluşma cevabı. set_by_me: planı bakan kişi mi yaptı. absent_user_id yalnız NO_SHOW durumunda doludur."
    },
    "MessageIn": {
     "properties": {
@@ -4874,7 +4955,8 @@
     "required": [
      "body"
     ],
-    "title": "MessageIn"
+    "title": "MessageIn",
+    "description": "Mesaj gövdesi. En az bir boşluk dışı karakter içermeli, yalnız boşluktan oluşan mesaj reddedilir."
    },
    "MessageOut": {
     "properties": {
@@ -4908,7 +4990,8 @@
      "read",
      "created_at"
     ],
-    "title": "MessageOut"
+    "title": "MessageOut",
+    "description": "Mesaj cevabı. mine: bakan kişi gönderen mi, read: karşı taraf okudu mu."
    },
    "NotificationOut": {
     "properties": {
@@ -4979,7 +5062,8 @@
      "read_at",
      "created_at"
     ],
-    "title": "NotificationOut"
+    "title": "NotificationOut",
+    "description": "Gelen kutusu bildirimi. read_at None ise okunmamıştır."
    },
    "OwnerOut": {
     "properties": {
@@ -5017,7 +5101,8 @@
      "edu_verified",
      "points"
     ],
-    "title": "OwnerOut"
+    "title": "OwnerOut",
+    "description": "İlan sahibinin herkese açık özeti (tam ad yerine kısaltılmış ad)."
    },
    "PartyOut": {
     "properties": {
@@ -5040,7 +5125,8 @@
      "display_name",
      "identity_verified"
     ],
-    "title": "PartyOut"
+    "title": "PartyOut",
+    "description": "Talebin bir tarafı (veren veya alan): herkese açık ad ve kimlik doğrulama durumu."
    },
    "PasswordChange": {
     "properties": {
@@ -5062,7 +5148,8 @@
      "current_password",
      "new_password"
     ],
-    "title": "PasswordChange"
+    "title": "PasswordChange",
+    "description": "Oturum açıkken parola değiştirme isteği (mevcut parola şart)."
    },
    "PasswordForgot": {
     "properties": {
@@ -5076,7 +5163,8 @@
     "required": [
      "email"
     ],
-    "title": "PasswordForgot"
+    "title": "PasswordForgot",
+    "description": "Parolamı unuttum isteği: koda ilişkin e-posta gönderilir."
    },
    "PasswordReset": {
     "properties": {
@@ -5104,7 +5192,8 @@
      "code",
      "new_password"
     ],
-    "title": "PasswordReset"
+    "title": "PasswordReset",
+    "description": "E-postadaki kodla yeni parola belirleme isteği."
    },
    "ProfileOut": {
     "properties": {
@@ -5146,7 +5235,8 @@
      "badges",
      "recent_ratings"
     ],
-    "title": "ProfileOut"
+    "title": "ProfileOut",
+    "description": "Herkese açık profil sayfası: kişi, puan özeti, bağış sayıları, rozetler ve son yorumlar."
    },
    "ProfileUpdate": {
     "properties": {
@@ -5215,7 +5305,8 @@
      }
     },
     "type": "object",
-    "title": "ProfileUpdate"
+    "title": "ProfileUpdate",
+    "description": "Profil güncelleme. Gönderilmeyen (None) alan değişmez."
    },
    "PublicUserOut": {
     "properties": {
@@ -5273,7 +5364,8 @@
      "points",
      "member_since"
     ],
-    "title": "PublicUserOut"
+    "title": "PublicUserOut",
+    "description": "Başkalarına gösterilen herkese açık profil bilgisi. E-posta, telefon ve gerçek ad yer almaz."
    },
    "QuotaOut": {
     "properties": {
@@ -5314,7 +5406,8 @@
      "window_days",
      "next_slot_at"
     ],
-    "title": "QuotaOut"
+    "title": "QuotaOut",
+    "description": "Haftalık başvuru kotası durumu. next_slot_at: kota dolduysa bir hakkın ne zaman yenileneceği."
    },
    "RatingIn": {
     "properties": {
@@ -5335,7 +5428,8 @@
     "required": [
      "score"
     ],
-    "title": "RatingIn"
+    "title": "RatingIn",
+    "description": "Teslimden sonra karşı tarafa 1-5 arası puan ve isteğe bağlı yorum."
    },
    "RatingOut": {
     "properties": {
@@ -5369,7 +5463,8 @@
      "rater_name",
      "created_at"
     ],
-    "title": "RatingOut"
+    "title": "RatingOut",
+    "description": "Değerlendirme cevabı. Değerlendirenin adı kısaltılmış gösterilir."
    },
    "RatingSummary": {
     "properties": {
@@ -5394,7 +5489,8 @@
      "average",
      "count"
     ],
-    "title": "RatingSummary"
+    "title": "RatingSummary",
+    "description": "Puan ortalaması ve değerlendirme sayısı. Hiç değerlendirme yoksa average None'dır."
    },
    "RegisterIn": {
     "properties": {
@@ -5463,7 +5559,8 @@
      "password",
      "kvkk_consent"
     ],
-    "title": "RegisterIn"
+    "title": "RegisterIn",
+    "description": "Kayıt isteği. kvkk_consent true değilse servis kaydı reddeder."
    },
    "RemoveIn": {
     "properties": {
@@ -5478,7 +5575,8 @@
     "required": [
      "reason"
     ],
-    "title": "RemoveIn"
+    "title": "RemoveIn",
+    "description": "Yöneticinin ilanı kaldırma gerekçesi. Gerekçe sahibine bildirilir ve denetim kaydına yazılır."
    },
    "ReportCreated": {
     "properties": {
@@ -5491,7 +5589,8 @@
     "required": [
      "id"
     ],
-    "title": "ReportCreated"
+    "title": "ReportCreated",
+    "description": "Oluşturulan şikayetin id'si."
    },
    "ReportIn": {
     "properties": {
@@ -5531,7 +5630,8 @@
      "target_id",
      "reason"
     ],
-    "title": "ReportIn"
+    "title": "ReportIn",
+    "description": "Şikayet gövdesi. target_type ve target_id şikayet edilen ilan veya kullanıcıyı gösterir."
    },
    "ReportOut": {
     "properties": {
@@ -5634,7 +5734,8 @@
      "created_at",
      "resolved_at"
     ],
-    "title": "ReportOut"
+    "title": "ReportOut",
+    "description": "Yönetici panelindeki şikayet satırı. subject_open_reports: şikayet edilen kişinin açık şikayet sayısı."
    },
    "ReportResolveIn": {
     "properties": {
@@ -5658,7 +5759,8 @@
      "status",
      "note"
     ],
-    "title": "ReportResolveIn"
+    "title": "ReportResolveIn",
+    "description": "Yöneticinin şikayet kararı: çözüldü veya reddedildi, kısa not zorunlu."
    },
    "RequestIn": {
     "properties": {
@@ -5677,7 +5779,8 @@
      }
     },
     "type": "object",
-    "title": "RequestIn"
+    "title": "RequestIn",
+    "description": "Talep gövdesi: kaç adet istendiği ve isteğe bağlı kısa not."
    },
    "RequestListingOut": {
     "properties": {
@@ -5744,7 +5847,8 @@
      "city",
      "district"
     ],
-    "title": "RequestListingOut"
+    "title": "RequestListingOut",
+    "description": "Talebin bağlı olduğu ilanın kısa özeti."
    },
    "RequestOut": {
     "properties": {
@@ -5865,7 +5969,8 @@
      "decided_at",
      "delivered_at"
     ],
-    "title": "RequestOut"
+    "title": "RequestOut",
+    "description": "Talep cevabı: ilan özeti, taraflar, buluşma, okunmamış mesaj sayısı ve bakanın rolü."
    },
    "RequestRatingsOut": {
     "properties": {
@@ -5900,7 +6005,8 @@
      "mine",
      "theirs"
     ],
-    "title": "RequestRatingsOut"
+    "title": "RequestRatingsOut",
+    "description": "Bir talepteki iki yönlü değerlendirme durumu: benimki, karşı tarafınki ve değerlendirebilir miyim."
    },
    "ReviewIn": {
     "properties": {
@@ -5929,7 +6035,8 @@
     "required": [
      "decision"
     ],
-    "title": "ReviewIn"
+    "title": "ReviewIn",
+    "description": "Yöneticinin ilan kararı. Reddederken gerekçe zorunludur (serviste denetlenir)."
    },
    "SafePointIn": {
     "properties": {
@@ -5995,7 +6102,8 @@
      "latitude",
      "longitude"
     ],
-    "title": "SafePointIn"
+    "title": "SafePointIn",
+    "description": "Güvenli buluşma noktası oluşturma gövdesi (yönetici). Karakol, belediye, kampüs gibi kalabalık ve kameralı yerler."
    },
    "SafePointOut": {
     "properties": {
@@ -6077,7 +6185,8 @@
      "longitude",
      "id"
     ],
-    "title": "SafePointOut"
+    "title": "SafePointOut",
+    "description": "Güvenli nokta cevabı. distance_km yalnız öneri listesinde (iki tarafa yakınlık) dolar."
    },
    "StatusChangeIn": {
     "properties": {
@@ -6106,7 +6215,8 @@
     "required": [
      "status"
     ],
-    "title": "StatusChangeIn"
+    "title": "StatusChangeIn",
+    "description": "Yöneticinin hesabı askıya alma veya yeniden açma isteği."
    },
    "Tag": {
     "properties": {
@@ -6130,7 +6240,8 @@
      "key",
      "value"
     ],
-    "title": "Tag"
+    "title": "Tag",
+    "description": "Anahtar/değer etiketi, ör. renk=siyah. Anahtarda iki nokta olamaz (filtre ve gösterimde anahtar:değer biçimi kullanıldığı için)."
    },
    "TagUse": {
     "properties": {
@@ -6153,7 +6264,8 @@
      "value",
      "uses"
     ],
-    "title": "TagUse"
+    "title": "TagUse",
+    "description": "Etiketin kaç ilanda kullanıldığı (etiket önerileri için)."
    },
    "TokenOut": {
     "properties": {
@@ -6175,7 +6287,8 @@
      "access_token",
      "user"
     ],
-    "title": "TokenOut"
+    "title": "TokenOut",
+    "description": "Giriş cevabı: oturum anahtarı ve kullanıcı bilgisi. İstemci anahtarı Authorization: Bearer ile geri yollar."
    },
    "UnreadOut": {
     "properties": {
@@ -6188,7 +6301,8 @@
     "required": [
      "count"
     ],
-    "title": "UnreadOut"
+    "title": "UnreadOut",
+    "description": "Okunmamış bildirim sayısı (rozet için)."
    },
    "ValidationError": {
     "properties": {
@@ -6270,7 +6384,8 @@
      "identity",
      "missing"
     ],
-    "title": "VerificationState"
+    "title": "VerificationState",
+    "description": "Hesabın doğrulama durumu özeti. missing: işlem yapabilmek için eksik kalan doğrulamalar."
    }
   },
   "securitySchemes": {
