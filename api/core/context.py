@@ -1,3 +1,8 @@
+"""İstek bağlamı: bir isteğin ihtiyaç duyduğu her şeyi tek nesnede toplar.
+
+Katman: çekirdek. Servis fonksiyonları ilk parametre olarak Ctx alır, böylece bağlantı ve ayarlar tek tek
+taşınmaz. Ctx her istekte routers/deps.py tarafından oluşturulur.
+"""
 from __future__ import annotations
 
 import sqlite3
@@ -10,7 +15,7 @@ from api.core.ratelimit import FailureLimiter
 
 @dataclass
 class Services:
-    """Process-wide collaborators, built once in create_app and injected everywhere."""
+    """Süreç boyunca ortak kullanılan nesneler: create_app içinde bir kez kurulur ve her yere verilir."""
 
     settings: Settings
     mailer: Mailer
@@ -21,7 +26,11 @@ class Services:
 
 @dataclass
 class Ctx:
-    """Everything one request needs: its own connection, the shared services and the caller's address."""
+    """Bir isteğin ihtiyacı olan her şey: kendine ait bağlantı, ortak servisler ve çağıranın IP adresi.
+
+    Bağlantı istek başına açılır ve istek bitince kapanır. Bağlantıların ortak kullanılmaması, bir isteğin
+    yarım kalmış işleminin başka isteği etkilemesini önler.
+    """
 
     conn: sqlite3.Connection
     services: Services
@@ -29,4 +38,5 @@ class Ctx:
 
     @property
     def settings(self) -> Settings:
+        """Ayarlara kısa yoldan erişim (ctx.settings)."""
         return self.services.settings

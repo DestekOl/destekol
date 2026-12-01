@@ -1,3 +1,8 @@
+"""Hesap, doğrulama, kimlik, adres ve yönetici kullanıcı şemaları (istek ve cevap gövdeleri).
+
+Katman: şema (Pydantic). *In ile biten sınıflar istemciden gelen veriyi, *Out ile biten sınıflar istemciye
+giden veriyi tanımlar. Parola özeti, tam T.C. numarası gibi gizli alanlar hiçbir Out sınıfında yer almaz.
+"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -21,60 +26,80 @@ from api.schemas.common import (
 
 
 def is_verified(user: dict, channel: str) -> bool:
+    """Kanalın (email, phone, edu veya identity) doğrulanıp doğrulanmadığı. Kimlik için onaylanmış olmak gerekir."""
     if channel == "identity":
         return user["identity_status"] == "APPROVED"
     return user[f"{channel}_verified_at"] is not None
 
 
 def missing_verifications(user: dict, settings: Settings) -> list[str]:
+    """Ayarlarda zorunlu olup kullanıcının henüz tamamlamadığı doğrulamalar (boşsa işlem yapabilir)."""
     return [c for c in settings.required_verifications if not is_verified(user, c)]
 
 
 class RegisterIn(BaseModel):
+    """Kayıt isteği. kvkk_consent true değilse servis kaydı reddeder."""
+
     account_type: AccountType = "INDIVIDUAL"
     organization_name: str | None = Field(default=None, min_length=2, max_length=120)
     first_name: PersonName
     last_name: PersonName
     email: EmailStr
+    # Telefon serbest yazılır (0555 123 45 67 gibi), servis +905... biçimine çevirir.
     phone: str = Field(min_length=10, max_length=20)
     password: Password
+    # KVKK aydınlatma metninin kabulü. Yasal gereklilik, kabul anı users.kvkk_accepted_at alanına yazılır.
     kvkk_consent: bool
 
 
 class LoginIn(BaseModel):
+    """Giriş isteği. Parola için yalnız üst sınır vardır: eski veya kısa parolalı hesap da girebilsin."""
+
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
 
 
 class ProfileUpdate(BaseModel):
+    """Profil güncelleme. Gönderilmeyen (None) alan değişmez."""
+
     first_name: PersonName | None = None
     last_name: PersonName | None = None
     phone: str | None = Field(default=None, min_length=10, max_length=20)
     email: EmailStr | None = None
-    # Only needed when the e-mail changes: it is the key to password reset.
+    # Yalnız e-posta değişirken gerekir: e-posta parola sıfırlamanın anahtarı olduğu için mevcut parola istenir.
     current_password: str | None = Field(default=None, max_length=128)
 
 
 class PasswordChange(BaseModel):
+    """Oturum açıkken parola değiştirme isteği (mevcut parola şart)."""
+
     current_password: str = Field(min_length=1, max_length=128)
     new_password: Password
 
 
 class PasswordForgot(BaseModel):
+    """Parolamı unuttum isteği: koda ilişkin e-posta gönderilir."""
+
     email: EmailStr
 
 
 class PasswordReset(BaseModel):
+    """E-postadaki kodla yeni parola belirleme isteği."""
+
     email: EmailStr
     code: str = Field(min_length=4, max_length=10)
     new_password: Password
 
 
 class AccountDelete(BaseModel):
+    """Hesap kapatma isteği. Yanlışlıkla veya çalınmış oturumla silinmesin diye parola istenir."""
+
     password: str = Field(min_length=1, max_length=128)
 
 
 class VerificationState(BaseModel):
+    """Hesabın doğrulama durumu özeti. missing: işlem yapabilmek için eksik kalan doğrulamalar."""
+
     email: bool
     phone: bool
     edu: bool
@@ -83,6 +108,8 @@ class VerificationState(BaseModel):
 
 
 class MeOut(BaseModel):
+    """Giriş yapan kişinin kendi hesabı. Telefon maskelidir, parola özeti hiç yer almaz."""
+
     id: int
     account_type: AccountType
     organization_name: str | None
@@ -100,11 +127,13 @@ class MeOut(BaseModel):
     given_count: int
     received_count: int
     verification: VerificationState
+    # Eksik doğrulama yoksa ve hesap aktifse ilan açabilir ve talep gönderebilir.
     can_transact: bool
     created_at: datetime
 
     @classmethod
     def build(cls, user: dict, settings: Settings) -> "MeOut":
+        """Veritabanı satırından cevabı kurar: ortak alanlar kopyalanır, ad ve telefon maskelenir."""
         missing = missing_verifications(user, settings)
         return cls(
             **{k: user[k] for k in ("id", "account_type", "organization_name", "first_name", "last_name", "email",
@@ -120,32 +149,44 @@ class MeOut(BaseModel):
 
 
 class TokenOut(BaseModel):
+    """Giriş cevabı: oturum anahtarı ve kullanıcı bilgisi. İstemci anahtarı Authorization: Bearer ile geri yollar."""
+
     access_token: str
     token_type: str = "bearer"
     user: MeOut
 
 
 class CodeSendIn(BaseModel):
-    # Only for the .edu channel: the student e-mail is separate from the login e-mail.
+    """Doğrulama kodu isteği."""
+
+    # Yalnız .edu kanalı için: öğrenci e-postası giriş e-postasından ayrıdır.
     email: EmailStr | None = None
 
 
 class CodeSendOut(BaseModel):
+    """Kodun nereye gönderildiği ve ne zamana kadar geçerli olduğu."""
+
     sent_to: str
     expires_at: datetime
-    # Filled only when APP_ENV=local, so testers need no inbox.
+    # Yalnız APP_ENV=local iken dolar: test eden kişi gelen kutusuna bakmak zorunda kalmasın.
     dev_code: str | None = None
 
 
 class ForgotOut(BaseModel):
+    """Parolamı unuttum cevabı. E-posta kayıtlı olsun olmasın aynı cevap döner: hesap varlığı sızdırılmaz."""
+
     dev_code: str | None = None
 
 
 class CodeConfirmIn(BaseModel):
+    """Kodu onaylama isteği."""
+
     code: str = Field(min_length=4, max_length=10)
 
 
 class IdentityIn(BaseModel):
+    """Kimlik başvurusu. T.C. numarası yalnız doğrulama ve özet için kullanılır, düz haliyle saklanmaz."""
+
     tckn: str = Field(min_length=11, max_length=11)
     first_name: PersonName
     last_name: PersonName
@@ -153,6 +194,8 @@ class IdentityIn(BaseModel):
 
 
 class AddressIn(BaseModel):
+    """Adres oluşturma ve güncelleme gövdesi. Koordinatlar harita seçiminden gelir."""
+
     title: str = Field(min_length=2, max_length=40)
     city: City
     district: str = Field(min_length=2, max_length=60)
@@ -164,10 +207,14 @@ class AddressIn(BaseModel):
 
 
 class AddressOut(AddressIn):
+    """Adres cevabı: AddressIn alanları artı id."""
+
     id: int
 
 
 class PublicUserOut(BaseModel):
+    """Başkalarına gösterilen herkese açık profil bilgisi. E-posta, telefon ve gerçek ad yer almaz."""
+
     id: int
     account_type: AccountType
     display_name: str
@@ -180,15 +227,18 @@ class PublicUserOut(BaseModel):
 
     @classmethod
     def build(cls, user: dict) -> "PublicUserOut":
+        """Veritabanı satırından herkese açık görünümü kurar (yalnız doğrulama durumları açılır, değerleri değil)."""
         return cls(id=user["id"], account_type=user["account_type"], display_name=display_name(user),
                    email_verified=is_verified(user, "email"), phone_verified=is_verified(user, "phone"),
                    edu_verified=is_verified(user, "edu"), identity_verified=is_verified(user, "identity"),
                    points=user["points"], member_since=user["created_at"])
 
 
-# --- admin ---
+# --- yönetici ---
 
 class AdminUserOut(BaseModel):
+    """Yönetici paneli kullanıcı satırı: yöneticiye tam telefon ve kimlik başvuru bilgileri açılır."""
+
     id: int
     account_type: AccountType
     organization_name: str | None
@@ -215,10 +265,14 @@ class AdminUserOut(BaseModel):
 
 
 class IdentityReviewIn(BaseModel):
+    """Yöneticinin kimlik başvurusu kararı. Ret notu kullanıcıya bildirim olarak gider."""
+
     decision: Literal["APPROVE", "REJECT"]
     note: str | None = Field(default=None, max_length=300)
 
 
 class StatusChangeIn(BaseModel):
+    """Yöneticinin hesabı askıya alma veya yeniden açma isteği."""
+
     status: Literal["ACTIVE", "SUSPENDED"]
     reason: str | None = Field(default=None, max_length=300)

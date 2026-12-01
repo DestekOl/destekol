@@ -1,6 +1,9 @@
-"""Writes db/schema.sql (full schema, for reading) and docs/openapi.json (API contract, for clients).
+"""Şemayı ve API sözleşmesini dosyaya döker: db/schema.sql (okumak için) ve docs/openapi.json (istemciler için).
 
-Usage: python -m tools.dump_schema
+Şema dosyası göçlerden üretilir, elle düzenlenmez. Geçici bir veritabanında bütün göçler uygulanır ve sqlite_master
+tablosundaki CREATE ifadeleri (tablo içi açıklamalar dahil) olduğu gibi yazılır. Sözleşme ise uygulamanın kendi
+OpenAPI çıktısıdır: istemci geliştiriciler uç noktaları ve alanları buradan öğrenir.
+Kullanım: python -m tools.dump_schema
 """
 from __future__ import annotations
 
@@ -13,10 +16,12 @@ from api.config.settings import ROOT, Settings
 from api.main import create_app
 from db.migrate import open_connection
 
+# Okunabilirlik için sıra: önce tablolar, sonra indeksler, görünümler ve trigger'lar. Aynı türde oluşturulma sırası korunur.
 ORDER = "CASE type WHEN 'table' THEN 1 WHEN 'index' THEN 2 WHEN 'view' THEN 3 ELSE 4 END, rowid"
 
 
 def main() -> None:
+    """Geçici veritabanında uygulamayı kurar (göçler uygulanır), şemayı ve OpenAPI sözleşmesini yazar."""
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "schema.db"
         app = create_app(replace(Settings(), app_env="local", database_path=path, upload_dir=Path(folder) / "uploads",
