@@ -2,8 +2,7 @@
 
 ```mermaid
 flowchart TD
-    W[Web] --> R
-    M[Mobil] --> R
+    F[app: Flutter, bütün platformlar] --> R
     R[routers: HTTP, yetki] --> S[services: iş kuralları, transaction]
     S --> P[repositories: SQL]
     P --> D[(SQLite: kısıt, trigger, view)]

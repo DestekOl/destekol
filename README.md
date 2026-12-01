@@ -1,18 +1,19 @@
-# Destekol Backend
+# Destekol
 
 **İsrafı Önle, İhtiyacı Karşıla.** Bağış verenle ihtiyacı olanı aracısız buluşturan Destekol platformunun
-veritabanı ve REST API'si. Web ve mobil istemciler bu API'yi kullanır.
+veritabanı, REST API'si ve uygulaması (Windows, Android, web; iOS, macOS ve Linux klasörleri hazır).
 
 | | |
 | --- | --- |
-| Veritabanı | SQLite, düz SQL: 19 tablo, 5 görünüm, 20 tetikleyici |
+| Veritabanı | SQLite, düz SQL: 21 tablo, 6 görünüm, 23 tetikleyici |
 | API | Python, FastAPI: 65 uç, JWT oturum |
-| Test | 128 test (veritabanı + API) |
+| Uygulama | Flutter, tek kod tabanı: telefon, tablet, masaüstü, web |
+| Test | 132 test (veritabanı + API), 11 arayüz testi, 1 uçtan uca uygulama testi |
 
 ## Depo haritası
 
 ```
-destekol-backend/
+destekol/
 ├── db/                  Veritabanı (API'den bağımsız)
 │   ├── migrations/      Numaralı SQL dosyaları
 │   ├── queries/         Örnek sorgular
@@ -25,6 +26,8 @@ destekol-backend/
 │   ├── schemas/         Girdi / çıktı biçimleri
 │   ├── core/            Güvenlik, bağlantı, QR, e-posta
 │   └── config/          Ayarlar, metinler, katalog
+├── app/                 Flutter uygulaması (bütün platformlar)
+├── deploy/              Kendi bilgisayarından Cloudflare Tunnel ile yayın
 ├── tests/
 │   ├── db/              Yalnız veritabanı kuralları
 │   └── api/             Uçtan uca API testleri
@@ -40,6 +43,9 @@ destekol-backend/
 | [docs/API.md](docs/API.md) | Tüm uçlar, hata biçimi, teslim akışı, istemci farkları |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Katmanlar, güvenlik, bilinen sınırlar |
 | [docs/EMIR_SEMASINDAN_GECIS.md](docs/EMIR_SEMASINDAN_GECIS.md) | İlk şemadan ad eşlemesi ve giderilen pürüzler |
+| [deploy/README.md](deploy/README.md) | Alan adıyla yayına alma, yedek, otomatik başlatma |
+| [app/README.md](app/README.md) | Uygulamayı çalıştırma, derleme, klasörler, tasarım |
+| [docs/tablolar.pdf](docs/tablolar.pdf) | Bütün tablolar örnek değerlerle çizili |
 | [db/README.md](db/README.md), [api/README.md](api/README.md) | Klasör kuralları |
 
 ## Kurulum
@@ -47,8 +53,8 @@ destekol-backend/
 Python 3.11+ gerekir.
 
 ```bash
-git clone https://github.com/SalihEfeTosunBayraktar/destekol-backend.git
-cd destekol-backend
+git clone https://github.com/SalihEfeTosunBayraktar/destekol.git
+cd destekol
 python -m venv .venv
 .venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
