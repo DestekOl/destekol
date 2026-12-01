@@ -53,7 +53,7 @@ destekol/
 Python 3.11+ gerekir.
 
 ```bash
-git clone https://github.com/SalihEfeTosunBayraktar/destekol.git
+git clone https://github.com/DestekOl/destekol.git
 cd destekol
 python -m venv .venv
 .venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate

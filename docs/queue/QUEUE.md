@@ -15,7 +15,7 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 | [Q7](#q7) | Flutter client for desktop, Android and web | verified | 2026-12-01 |
 | [Q8](#q8) | Leave no fake data in the database | verified | 2026-12-01 |
 | [Q9](#q9) | Move user verification data to its own table | verified | 2026-12-01 |
-| [Q10](#q10) | Publish the whole project to the organization as `destekol` | open | 2026-12-01 |
+| [Q10](#q10) | Publish the whole project to the organization as `destekol` | in-progress | 2026-12-01 |
 | [Q11](#q11) | Hide the server address from normal users | verified | 2026-12-01 |
 | [Q12](#q12) | Host on GitHub and attach the domain | superseded by Q13 | 2026-12-01 |
 | [Q13](#q13) | Host on the own computer through Cloudflare Tunnel | verified | 2026-12-01 |
@@ -116,3 +116,5 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 - Cause of a bug found on the way: PowerShell `-match` with `[A-Z]` misses `I` under Turkish culture; `-cmatch` used.
 - Evidence: through a temporary trycloudflare.com address `/`, `/api/v1/health` and `main.dart.js` answered 200, `/docs` 404, registration worked, a spoofed X-Forwarded-For was not recorded; both processes stop with the script; 132 tests. Test data removed.
 - Left to the user: Cloudflare account, name servers of destekol.com.tr, tunnel token, SMTP.
+
+- Q10 update (2026-12-01): `DestekOl/destekol` is private and holds the code. Members have read; write for the team must be granted by the organization owner.
