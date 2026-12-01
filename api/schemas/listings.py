@@ -1,3 +1,8 @@
+"""İlan, kategori, etiket ve kota şemaları (istek ve cevap gövdeleri).
+
+Katman: şema (Pydantic). ListingOut.build, aynı satırı bakana göre farklı gösterir: ilan sahibi ve yöneticiler tam
+konumu görür, diğerleri yuvarlanmış konumu (ev adresi sızmasın diye).
+"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -8,11 +13,13 @@ from pydantic import AfterValidator, BaseModel, Field
 from api.core.text import display_name, fold, squeeze
 from api.schemas.common import Condition, Kind, ListingStatus, Moment, ReviewStatus
 
-# Tags are stored folded, so "Siyah" and "siyah" are the same tag.
+# Etiketler küçük harfe çevrilip kaydedilir: "Siyah" ile "siyah" aynı etikettir (Türkçe harflere duyarlı fold).
 TagText = Annotated[str, AfterValidator(lambda v: fold(squeeze(v))), Field(min_length=1)]
 
 
 class CategoryIn(BaseModel):
+    """Kategori oluşturma gövdesi (yönetici). code büyük harfli kısa kimliktir, ör. FOOD."""
+
     code: str = Field(pattern=r"^[A-Z][A-Z0-9_]{1,23}$")
     name: str = Field(min_length=2, max_length=60)
     description: str = Field(default="", max_length=200)
@@ -23,21 +30,29 @@ class CategoryIn(BaseModel):
 
 
 class CategoryOut(CategoryIn):
+    """Kategori cevabı: CategoryIn alanları artı id."""
+
     id: int
 
 
 class Tag(BaseModel):
+    """Anahtar/değer etiketi, ör. renk=siyah. Anahtarda iki nokta olamaz (filtre ve gösterimde anahtar:değer biçimi kullanıldığı için)."""
+
     key: TagText = Field(max_length=30, pattern=r"^[^:]*[^:\s][^:]*$")
     value: TagText = Field(max_length=60, pattern=r"\S")
 
 
 class TagUse(BaseModel):
+    """Etiketin kaç ilanda kullanıldığı (etiket önerileri için)."""
+
     key: str
     value: str
     uses: int
 
 
 class ListingIn(BaseModel):
+    """Yeni ilan gövdesi. Aynı gövde hem bağış (OFFER) hem ihtiyaç (NEED) ilanı için kullanılır."""
+
     kind: Kind
     category: str
     title: str = Field(min_length=3, max_length=120, pattern=r"\S.*\S")
@@ -47,11 +62,13 @@ class ListingIn(BaseModel):
     tags: list[Tag] = []
     address_id: int
     hygiene_confirmed: bool = False
-    # Optional earlier expiry (e.g. food that must be eaten today); capped by the category lifetime.
+    # İsteğe bağlı daha erken bitiş (ör. bugün tüketilmesi gereken yemek). Kategorinin ömrünü aşamaz.
     expires_at: Moment | None = None
 
 
 class ListingUpdate(BaseModel):
+    """İlan düzenleme gövdesi. Yalnız gönderilen alanlar değişir. Tür, kategori ve adres değiştirilemez."""
+
     title: str | None = Field(default=None, min_length=3, max_length=120, pattern=r"\S.*\S")
     description: str | None = Field(default=None, max_length=2000)
     condition: Condition | None = None
@@ -60,6 +77,8 @@ class ListingUpdate(BaseModel):
 
 
 class OwnerOut(BaseModel):
+    """İlan sahibinin herkese açık özeti (tam ad yerine kısaltılmış ad)."""
+
     id: int
     account_type: str
     display_name: str
@@ -69,6 +88,8 @@ class OwnerOut(BaseModel):
 
 
 class ListingOut(BaseModel):
+    """İlan cevabı: ilan, kategori adı, etiketler, sahibi ve bakana göre ayarlanmış konum."""
+
     id: int
     kind: Kind
     category: str
@@ -82,7 +103,8 @@ class ListingOut(BaseModel):
     hygiene_confirmed: bool
     city: str
     district: str
-    # Rounded for everyone except the owner and admins; see settings.public_coord_decimals.
+    # Sahibi ve yöneticiler dışında herkese yuvarlanmış koordinat gider (settings.public_coord_decimals).
+    # approximate=true, istemciye konumun kaba olduğunu söyler.
     latitude: float
     longitude: float
     approximate: bool
@@ -95,16 +117,19 @@ class ListingOut(BaseModel):
     expires_at: datetime
     created_at: datetime
     owner: OwnerOut
+    # Bakan kişi ilanın sahibi mi? İstemci düzenle ve kapat düğmelerini buna göre gösterir.
     is_mine: bool
 
     @classmethod
     def build(cls, row: dict, tags: list[dict], *, viewer: dict | None, decimals: int,
               distance_km: float | None = None) -> "ListingOut":
+        """Veritabanı satırı ve etiketlerinden cevabı kurar. viewer None ise misafirdir, konum yuvarlanır."""
         mine = viewer is not None and viewer["id"] == row["owner_id"]
         exact = mine or (viewer is not None and viewer["role"] == "ADMIN")
         lat, lon = row["latitude"], row["longitude"]
         if not exact:
             lat, lon = round(lat, decimals), round(lon, decimals)
+        # v_listings görünümünden gelen owner_* sütunlarını owner sözlüğüne toplar (owner_first_name -> first_name).
         owner = {k.removeprefix("owner_"): v for k, v in row.items() if k.startswith("owner_")}
         copied = ("id", "kind", "category_name", "title", "description", "condition", "total_quantity",
                   "remaining_quantity", "hygiene_confirmed", "city", "district", "review_status", "review_note",
@@ -120,24 +145,33 @@ class ListingOut(BaseModel):
 
 
 def photo_url(path: str | None) -> str | None:
+    """Veritabanındaki dosya yolunu istemcinin açabileceği /uploads/... adresine çevirir."""
     return f"/uploads/{path}" if path else None
 
 
 class ListingPage(BaseModel):
+    """Sayfalanmış ilan listesi: sayfadaki ilanlar ve toplam sonuç sayısı."""
+
     items: list[ListingOut]
     total: int
 
 
 class ReviewIn(BaseModel):
+    """Yöneticinin ilan kararı. Reddederken gerekçe zorunludur (serviste denetlenir)."""
+
     decision: Literal["APPROVE", "REJECT"]
     note: str | None = Field(default=None, max_length=300)
 
 
 class RemoveIn(BaseModel):
+    """Yöneticinin ilanı kaldırma gerekçesi. Gerekçe sahibine bildirilir ve denetim kaydına yazılır."""
+
     reason: str = Field(min_length=3, max_length=300)
 
 
 class QuotaOut(BaseModel):
+    """Haftalık başvuru kotası durumu. next_slot_at: kota dolduysa bir hakkın ne zaman yenileneceği."""
+
     used: int
     limit: int
     remaining: int

@@ -1,6 +1,8 @@
-"""Fills an empty local database with demo accounts, listings and requests, through the real API.
+"""Boş bir yerel veritabanını örnek hesap, ilan ve taleplerle doldurur. Veri gerçek API üzerinden girilir.
 
-Usage: python -m tools.seed_demo        (needs requirements-dev.txt and APP_ENV=local)
+Neden API: kurallar (doğrulama, trigger, kota) gerçekten çalışsın, böylece örnek veri her zaman tutarlı olur ve
+sunum sırasında canlı gösterilebilir. Sahte veri doğrudan SQL ile yazılmaz (yönetici rolü hariç, onu API vermez).
+Kullanım: python -m tools.seed_demo        (requirements-dev.txt ve APP_ENV=local gerekir)
 """
 from __future__ import annotations
 
@@ -12,9 +14,11 @@ from api.config.settings import load_settings
 from api.core.database import connect
 from api.main import API_PREFIX, create_app
 
+# Bütün demo hesapların ortak parolası ve e-posta alan adı (admin@demo.destekol.com.tr gibi).
 PASSWORD = "Demo12345"
 DOMAIN = "demo.destekol.com.tr"
 
+# Demo kişiler: anahtar -> (ad, soyad, telefon, ek kayıt alanları). dernek kurumsal hesaptır.
 PEOPLE = {
     "admin": ("Yönetici", "Destekol", "05320000001", {}),
     "ayse": ("Ayşe", "Kaya", "05321112233", {}),
@@ -23,7 +27,7 @@ PEOPLE = {
                {"account_type": "ORGANIZATION", "organization_name": "Örnek Yardım Derneği"}),
 }
 
-# Approximate public places in Sivas; coordinates are illustrative demo data.
+# Sivas'taki herkese açık yerler. Koordinatlar yaklaşıktır, gösterim amaçlı demo verisidir.
 SAFE_POINTS = (
     ("Sivas Emniyet Müdürlüğü", "POLICE", "İstasyon Cd.", 39.7469, 37.0128),
     ("Sivas Belediyesi Hizmet Binası", "MUNICIPALITY", "Hükümet Meydanı", 39.7497, 37.0166),
@@ -31,6 +35,7 @@ SAFE_POINTS = (
     ("PTT Sivas Merkez Şube", "PTT", "Atatürk Cd.", 39.7489, 37.0186),
 )
 
+# Demo ilanlar: (sahibi, tür, kategori, başlık, adet, etiketler).
 LISTINGS = (
     ("ayse", "OFFER", "TEXTILE", "Kışlık mont", 3, [("renk", "siyah"), ("renk", "lacivert"), ("beden", "m")]),
     ("ayse", "OFFER", "BOOK", "Calculus ders kitabı", 1, [("yazar", "Thomas"), ("dil", "türkçe")]),
@@ -41,7 +46,10 @@ LISTINGS = (
 
 
 class Demo:
+    """Demo verisini API üzerinden kuran yardımcı. Her kişinin oturum anahtarını ve adres numarasını hatırlar."""
+
     def __init__(self) -> None:
+        """Ayarları okur (yalnız local ortamda çalışır), uygulamayı test istemcisiyle kurar."""
         self.settings = load_settings()
         if not self.settings.is_local:
             sys.exit("demo data is only for APP_ENV=local")
@@ -50,6 +58,7 @@ class Demo:
         self.addresses: dict[str, int] = {}
 
     def call(self, who: str | None, method: str, path: str, body: dict | None = None) -> dict:
+        """API'yi verilen kişi adına çağırır (who None ise girişsiz). Hata cevabında betiği durdurur."""
         headers = {"Authorization": f"Bearer {self.tokens[who]}"} if who else {}
         response = self.client.request(method, API_PREFIX + path, json=body, headers=headers)
         if response.status_code >= 400:
@@ -57,6 +66,7 @@ class Demo:
         return response.json()
 
     def people(self) -> None:
+        """Kişileri kaydeder, e-posta ve telefonlarını doğrular, birer adres ekler ve admin'e yönetici rolü verir."""
         for index, (key, (first, last, phone, extra)) in enumerate(PEOPLE.items()):
             data = self.call(None, "POST", "/auth/register", {
                 "first_name": first, "last_name": last, "email": f"{key}@{DOMAIN}", "phone": phone,
@@ -68,11 +78,13 @@ class Demo:
             self.addresses[key] = self.call(key, "POST", "/addresses", {
                 "title": "Ev", "city": "Sivas", "district": "Merkez",
                 "latitude": 39.7505 + index * 0.004, "longitude": 37.0150 + index * 0.005})["id"]
+        # Yönetici rolünü API vermez, bu yüzden tek istisna olarak veritabanında elle verilir.
         conn = connect(self.settings.database_path)
         conn.execute("UPDATE users SET role = 'ADMIN' WHERE email = ?", (f"admin@{DOMAIN}",))
         conn.close()
 
     def content(self) -> None:
+        """Güvenli noktaları, ilanları ve bir örnek talep akışını (talep, onay, buluşma, mesaj) oluşturur."""
         for name, kind, address, lat, lon in SAFE_POINTS:
             self.call("admin", "POST", "/admin/safe-points", {
                 "name": name, "type": kind, "city": "Sivas", "district": "Merkez", "address": address,
@@ -84,7 +96,7 @@ class Demo:
                 "hygiene_confirmed": category == "FOOD", "address_id": self.addresses[owner],
                 "tags": [{"key": k, "value": v} for k, v in tags]})
             ids.append(listing["id"])
-        # The last listing stays in the review queue so the admin page has something to show.
+        # Son ilan bilerek onaylanmaz: yönetici ekranında inceleme kuyruğunda gösterilecek bir şey kalsın.
         for listing_id in ids[:-1]:
             self.call("admin", "POST", f"/admin/listings/{listing_id}/review", {"decision": "APPROVE"})
         request = self.call("mehmet", "POST", f"/listings/{ids[0]}/requests", {"quantity": 1, "note": "Beden M uygun."})
@@ -95,6 +107,7 @@ class Demo:
 
 
 def main() -> None:
+    """Demo verisini kurar ve giriş bilgilerini yazdırır."""
     demo = Demo()
     demo.people()
     demo.content()

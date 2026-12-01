@@ -1,3 +1,7 @@
+"""Sistem uç noktaları: sağlık denetimi ve istemci kataloğu (meta).
+
+Katman: router. Giriş gerektirmez. İzleme araçları /health ile uygulamanın ve veritabanının ayakta olduğunu sorar.
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -9,18 +13,22 @@ from api.routers.deps import CtxDep
 from api.schemas.listings import CategoryOut
 from api.services import categories
 
+# Bütün yollar belgede "system" grubunda görünür.
 router = APIRouter(tags=["system"])
 
 
 @router.get("/health")
 def health(ctx: CtxDep) -> dict[str, str]:
+    """Sağlık denetimi: veritabanına basit bir sorgu atar, cevap verebiliyorsa uygulama sağlıklıdır."""
     ctx.conn.execute("SELECT 1 FROM users LIMIT 1")
     return {"status": "ok", "version": ctx.settings.app_version}
 
 
 @router.get("/meta")
 def meta(ctx: CtxDep) -> dict[str, Any]:
-    """Shared catalogue: web and mobile draw their forms and filters from this one answer."""
+    """Ortak katalog: web ve mobil uygulama form ve filtrelerini bu tek cevaptan çizer (kategoriler, rozetler, iller, kurallar).
+
+    Kurallar bölümü (kota, doğrulama, boyut sınırı) ayardan gelir: istemci aynı sayıyı elle yazmak zorunda kalmaz."""
     s = ctx.settings
     return {
         "app": {"name": s.app_name, "version": s.app_version},

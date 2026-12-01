@@ -1,20 +1,25 @@
-"""Domain catalogue: badges, conditions, safe point types, provinces. Categories live in the database.
+"""Alan kataloğu: rozetler, ilan durumları, güvenli nokta türleri, şikayet nedenleri ve iller.
 
-Served to every client by GET /api/v1/meta, so the web and mobile apps share one source of truth.
+Kategoriler burada değil veritabanındadır (categories tablosu). Bu katalog GET /api/v1/meta ile bütün
+istemcilere sunulur: web ve mobil uygulama aynı etiketleri kullanır, yani tek doğruluk kaynağı buradadır.
+Etiketler (Türkçe görünen metinler) kod içinde değil burada durur, böylece ekran metni değişince iş kuralları
+etkilenmez. Rozet kuralları api/services/badges.py tarafından değerlendirilir.
 """
 from __future__ import annotations
 
-# Future vision from the project presentation: shown as "coming soon", not accepted by the API.
+# Proje sunumundaki gelecek vizyonu: istemcide "yakında" olarak gösterilir, API bunları kabul etmez.
 UPCOMING: dict[str, dict] = {
     "SCHOLARSHIP": {"label": "Burs Modülü", "icon": "graduation", "text": "Öğrenciler için güvenilir nakdi burs transferi."},
     "SAPLING": {"label": "Fidan Bağışı", "icon": "sprout", "text": "Doğa odaklı entegre sosyal sorumluluk adımı."},
 }
 
+# İlan türü: OFFER bağış veren kişinin ilanı, NEED ihtiyaç sahibinin ilanıdır. Anahtar veritabanındaki değerdir.
 LISTING_KINDS: dict[str, str] = {
     "OFFER": "Bağışlıyorum",
     "NEED": "İhtiyacım var",
 }
 
+# Eşyanın durumu (listings.condition sütunundaki değerler ve ekranda görünen karşılıkları).
 CONDITIONS: dict[str, str] = {
     "NEW": "Yeni",
     "LIKE_NEW": "Yeni gibi",
@@ -22,6 +27,7 @@ CONDITIONS: dict[str, str] = {
     "USED": "Kullanılmış",
 }
 
+# Güvenli buluşma noktası türleri (safe_points.type).
 SAFE_POINT_TYPES: dict[str, str] = {
     "POLICE": "Emniyet / Karakol",
     "MUNICIPALITY": "Belediye binası",
@@ -31,6 +37,7 @@ SAFE_POINT_TYPES: dict[str, str] = {
     "OTHER": "Diğer",
 }
 
+# Şikayet nedenleri (reports.reason).
 REPORT_REASONS: dict[str, str] = {
     "FRAUD": "Dolandırıcılık şüphesi",
     "INAPPROPRIATE": "Uygunsuz içerik",
@@ -39,7 +46,9 @@ REPORT_REASONS: dict[str, str] = {
     "OTHER": "Diğer",
 }
 
-# Badge rules. `rule` is evaluated by api.services.badges; labels are shown by every client.
+# Rozet kuralları. `rule` alanını api.services.badges değerlendirir, etiketleri bütün istemciler gösterir.
+# Kural türleri: given_total (toplam bağış), given_category (kategoriye göre bağış), rating (puan ortalaması),
+# identity (kimlik onaylı), edu (öğrenci e-postası doğrulanmış).
 BADGES: dict[str, dict] = {
     "FIRST_STEP": {"label": "İlk Adım", "text": "İlk bağışını tamamladı.", "icon": "footprints",
                    "rule": {"type": "given_total", "min": 1}},
@@ -61,6 +70,7 @@ BADGES: dict[str, dict] = {
                 "rule": {"type": "edu"}},
 }
 
+# Türkiye'nin 81 ili: adres formundaki il listesi.
 PROVINCES: tuple[str, ...] = (
     "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Amasya", "Ankara", "Antalya", "Artvin", "Aydın",
     "Balıkesir", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı",

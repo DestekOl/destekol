@@ -1,4 +1,9 @@
-"""Central runtime settings. Every tunable value lives here; other modules never read os.environ."""
+"""Merkezi çalışma ayarları: ayarlanabilir her değer burada durur, diğer modüller os.environ okumaz.
+
+Katman: yapılandırma. Değerler önce .env dosyasından, sonra ortam değişkenlerinden okunur (ortam değişkeni
+kazanır). Bu modülü create_app ile servisler ve router'lar kullanır. Güvensiz bir yapılandırma varsa
+uygulama açılmayı reddeder (validate).
+"""
 from __future__ import annotations
 
 import os
@@ -11,82 +16,105 @@ MIN_SECRET_LENGTH = 32
 
 
 class SettingsError(RuntimeError):
+    """Ayar eksik veya güvensiz olduğunda fırlatılır, uygulama açılmaz."""
+
     pass
 
 
 @dataclass(frozen=True)
 class Settings:
-    # "production" is the default on purpose: forgetting .env must not switch the development shortcuts on.
+    """Değiştirilemez (frozen) ayar kümesi: çalışırken kimse bir ayarı sessizce değiştiremez."""
+
+    # Varsayılan bilerek "production": .env unutulursa geliştirme kısayolları (açık /docs, ekranda dönen kod) açılmasın.
     app_env: str = "production"
     app_name: str = "Destekol API"
     app_version: str = "1.0.0"
     database_path: Path = DATA_DIR / "destekol.db"
     upload_dir: Path = DATA_DIR / "uploads"
+    # Derlenmiş web uygulaması. Klasörde index.html varsa API ile aynı adresten sunulur.
+    web_dir: Path = ROOT / "app" / "build" / "web"
     secret_key: str = ""
-    # Separate from secret_key so that rotating sessions does not break T.C. uniqueness.
+    # Oturum imza anahtarından ayrıdır: oturum anahtarı yenilenirse T.C. özetleri değişmez, tekillik bozulmaz.
     identity_pepper: str = ""
+    # Web uygulamasının çalıştığı adresler (CORS izin listesi).
     cors_origins: tuple[str, ...] = ()
 
-    # Outgoing mail; without smtp_host the local environment writes mails to the log.
+    # Giden mail ayarları. smtp_host boşsa local ortamda mailler log'a yazılır.
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
 
-    # Auth
+    # Kimlik doğrulama
+    # Oturum anahtarının ömrü: 7 gün.
     token_ttl_minutes: int = 60 * 24 * 7
+    # Aynı anahtar için pencere içinde en çok bu kadar başarısız giriş, sonra geçici kilit (kaba kuvveti yavaşlatır).
     login_max_failures: int = 8
     login_window_seconds: int = 300
 
-    # One-time codes (e-mail, SMS, .edu mail, password reset)
+    # Tek kullanımlık kodlar (e-posta, SMS, .edu e-posta, parola sıfırlama)
+    # Kod uzunluğu, geçerlilik süresi, kod başına yanlış deneme hakkı ve yeniden gönderme bekleme süresi.
     code_length: int = 6
     code_ttl_minutes: int = 10
     code_max_attempts: int = 5
     code_resend_seconds: int = 60
+    # Öğrenci sayılan e-posta uzantıları.
     edu_suffixes: tuple[str, ...] = (".edu.tr", ".edu")
-    # Without these an account can browse but cannot post or request.
+    # Bunlar tamamlanmadan hesap gezebilir ama ilan açamaz, talep gönderemez.
     required_verifications: tuple[str, ...] = ("email", "phone")
 
-    # Weekly quota: NEED listings + requests that ask for an item, rolling window.
+    # Haftalık kota: ihtiyaç ilanları ile eşya isteyen talepler birlikte sayılır, pencere kayan 7 gündür.
+    # Kimliği onaylı kişi daha yüksek kota alır (güvenilir hesap ödüllendirilir).
     quota_window_days: int = 7
     weekly_quota_basic: int = 3
     weekly_quota_identity: int = 6
 
-    # Listings
+    # İlanlar
+    # True ise yeni ilan yönetici onaylayana kadar yayına girmez.
     review_required: bool = True
+    # İlanın varsayılan ömrü, çabuk bozulan (yiyecek) ilanın ömrü ve kabul edilen en kısa ömür.
     listing_ttl_days: int = 30
     perishable_ttl_hours: int = 48
     min_lifetime_minutes: int = 30
+    # Bir kişinin aynı anda açık tutabileceği ilan sayısı (spam önlemi) ve ilan başına etiket üst sınırı.
     max_open_listings: int = 15
     max_tags_per_listing: int = 12
-    # Public coordinates are rounded so a listing never reveals a home address (~1 km).
+    # Herkese açık koordinatlar yuvarlanır: 2 ondalık yaklaşık 1 km demektir, ilan ev adresini ele vermez.
     public_coord_decimals: int = 2
+    # Fotoğraf boyutu üst sınırı: 3 MB.
     max_upload_bytes: int = 3 * 1024 * 1024
 
-    # Requests / handover
+    # Talepler ve teslim
+    # Bir ilanda aynı anda bekleyebilecek talep sayısı.
     max_pending_per_listing: int = 20
+    # Teslim kodu (PIN/QR) için yanlış deneme sınırı: 6 haneli PIN kaba kuvvetle bulunamasın.
     handover_max_failures: int = 5
     handover_window_seconds: int = 300
+    # Buluşma için önerilecek güvenli nokta sayısı.
     safe_point_suggestions: int = 4
+    # Buluşma saatinden sonra "gelmedi" işaretlemek için beklenecek süre.
     no_show_grace_minutes: int = 30
 
-    # Different reporters after which a user is flagged at the top of the admin queue.
+    # Bir kişiyi bu kadar farklı kişi şikayet ederse yönetici kuyruğunun en üstünde işaretlenir.
     report_flag_threshold: int = 3
 
+    # Süresi dolan ilanları kapatan bakım turunun aralığı.
     maintenance_interval_seconds: int = 60
 
-    # Default map centre (Sivas)
+    # Varsayılan harita merkezi (Sivas) ve arama yarıçapı.
     default_lat: float = 39.7505
     default_lon: float = 37.0150
     default_radius_km: float = 25.0
 
     @property
     def is_local(self) -> bool:
+        """Geliştirme ortamı mı? Açık /docs ve ekranda dönen doğrulama kodu yalnız burada geçerlidir."""
         return self.app_env == "local"
 
 
 def _load_dotenv(path: Path) -> dict[str, str]:
+    """.env dosyasını KEY=değer satırları olarak okur. Boş satırlar ve # ile başlayanlar atlanır."""
     values: dict[str, str] = {}
     if not path.exists():
         return values
@@ -100,10 +128,12 @@ def _load_dotenv(path: Path) -> dict[str, str]:
 
 
 def _csv(value: str) -> tuple[str, ...]:
+    """Virgülle ayrılmış metni temiz bir demete çevirir: "a, b,," -> ("a", "b")."""
     return tuple(part.strip() for part in value.split(",") if part.strip())
 
 
 def load_settings() -> Settings:
+    """Ayarları okur ve doğrular. Ortam değişkeni .env dosyasındaki değerin önüne geçer."""
     env = {**_load_dotenv(ROOT / ".env"), **os.environ}
     base = Settings()
     settings = replace(
@@ -111,6 +141,7 @@ def load_settings() -> Settings:
         app_env=env.get("APP_ENV", base.app_env),
         database_path=Path(env.get("DATABASE_PATH") or base.database_path),
         upload_dir=Path(env.get("UPLOAD_DIR") or base.upload_dir),
+        web_dir=Path(env.get("WEB_DIR") or base.web_dir),
         secret_key=env.get("SECRET_KEY", ""),
         identity_pepper=env.get("IDENTITY_PEPPER", ""),
         cors_origins=_csv(env.get("CORS_ORIGINS", "")),
@@ -127,10 +158,11 @@ def load_settings() -> Settings:
 
 
 def validate(settings: Settings) -> None:
-    """Refuses to start with a configuration that would be unsafe or unusable."""
+    """Güvensiz veya kullanılamaz yapılandırmayla açılmayı reddeder (kısa gizli anahtar, eksik SMTP gibi)."""
     for name in ("secret_key", "identity_pepper"):
         if len(getattr(settings, name)) < MIN_SECRET_LENGTH:
             raise SettingsError(f"{name.upper()} must be at least {MIN_SECRET_LENGTH} characters (see .env.example).")
+    # Aşağıdaki kurallar yalnız canlı ortam içindir: local ortam mailleri log'a yazarak çalışabilir.
     if settings.is_local:
         return
     if not settings.smtp_host or not settings.smtp_from:
