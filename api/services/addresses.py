@@ -1,3 +1,7 @@
+"""Adres servisi: kişinin kendi adreslerini yönetir.
+
+Katman: servis. Her işlemde adresin gerçekten çağıran kişiye ait olduğu denetlenir.
+"""
 from __future__ import annotations
 
 from api.core.context import Ctx
@@ -8,10 +12,12 @@ from api.schemas.accounts import AddressIn
 
 
 def for_user(ctx: Ctx, user: dict) -> list[dict]:
+    """Kişinin adresleri."""
     return repo.for_user(ctx.conn, user["id"])
 
 
 def own(ctx: Ctx, user: dict, address_id: int) -> dict:
+    """Adresi getirir. Başkasının adresi "bulunamadı" (404) gibi görünür, varlığı sızdırılmaz."""
     address = repo.get(ctx.conn, address_id)
     if address is None or address["user_id"] != user["id"]:
         raise AppError("address.not_found", 404)
@@ -19,7 +25,8 @@ def own(ctx: Ctx, user: dict, address_id: int) -> dict:
 
 
 def save(ctx: Ctx, user: dict, data: AddressIn, address_id: int | None = None) -> dict:
-    # is_default is handled by make_default so that two defaults can never coexist.
+    """Adres ekler veya günceller. Kişinin ilk adresi otomatik varsayılan olur."""
+    # is_default ayrıca make_default ile ayarlanır: iki varsayılan adres hiçbir zaman bir arada olmasın.
     values = data.model_dump(exclude={"is_default"})
     with transaction(ctx.conn):
         if address_id is None:
@@ -33,6 +40,7 @@ def save(ctx: Ctx, user: dict, data: AddressIn, address_id: int | None = None) -
 
 
 def delete(ctx: Ctx, user: dict, address_id: int) -> None:
+    """Adresi siler. Silinen varsayılansa başka bir adres varsayılan olur."""
     with transaction(ctx.conn):
         address = own(ctx, user, address_id)
         repo.delete(ctx.conn, address_id)

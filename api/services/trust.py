@@ -1,4 +1,8 @@
-"""Public profile, mutual ratings, reports."""
+"""Güven servisi: herkese açık profil, karşılıklı değerlendirme ve şikayetler.
+
+Katman: servis. Değerlendirme yalnız teslim edilmiş talepte ve yalnız taraflar arasında yapılır (trigger ister). Karşı tarafın
+yorumu, siz de değerlendirene kadar görünmez (misilleme puanı önlemek için).
+"""
 from __future__ import annotations
 
 from api.core.clock import now_text
@@ -14,6 +18,7 @@ from api.services.notifications import notify
 
 
 def profile(ctx: Ctx, user_id: int) -> ProfileOut:
+    """Herkese açık profil. Yönetici profilleri gösterilmez (404)."""
     user = identity.get_user(ctx, user_id)
     if user["role"] == "ADMIN":
         raise AppError("user.not_found", 404)
@@ -24,20 +29,22 @@ def profile(ctx: Ctx, user_id: int) -> ProfileOut:
 
 
 def request_ratings(ctx: Ctx, user: dict, request_id: int) -> RequestRatingsOut:
+    """Talepteki değerlendirme durumu: benimki, (ben de puanladıysam) karşı tarafınki ve hâlâ puanlayabilir miyim."""
     row = requests.get_for_party(ctx, user, request_id)
     ratings = repo.ratings_of_request(ctx.conn, request_id)
     mine = ratings.get(user["id"])
-    # The other side's review is revealed only after you rated too, so nobody rates in retaliation.
+    # Karşı tarafın değerlendirmesi, siz de puanlayana kadar açılmaz: kimse diğerinin puanına bakıp misilleme yapmasın.
     theirs = ratings.get(requests.other_party(row, user["id"])) if mine else None
     return RequestRatingsOut(can_rate=row["status"] == "DELIVERED" and mine is None,
                              mine=RatingOut.build(mine), theirs=RatingOut.build(theirs))
 
 
 def rate(ctx: Ctx, user: dict, request_id: int, data: RatingIn) -> RequestRatingsOut:
+    """Karşı tarafı puanlar. Puanlanan kişinin rozetleri (ör. Güvenilir) yeniden hesaplanır."""
     with transaction(ctx.conn):
         row = requests.get_for_party(ctx, user, request_id)
         ratee = requests.other_party(row, user["id"])
-        # trg_ratings_insert_guard rejects undelivered requests, the UNIQUE key rejects a second rating.
+        # Teslim edilmemiş talebi trg_ratings_insert_guard, ikinci puanı UNIQUE (request_id, rater_id) kısıtı reddeder.
         repo.add_rating(ctx.conn, request_id=request_id, rater_id=user["id"], ratee_id=ratee, score=data.score,
                         comment=data.comment.strip())
         badges.evaluate(ctx, ratee)
@@ -46,6 +53,7 @@ def rate(ctx: Ctx, user: dict, request_id: int, data: RatingIn) -> RequestRating
 
 
 def report(ctx: Ctx, user: dict, data: ReportIn) -> int:
+    """Şikayet oluşturur. Kişi kendini şikayet edemez. Şikayet edilen kişi, ilan şikayetinde ilanın sahibidir."""
     if data.target_type == "LISTING":
         subject_id = listings.get(ctx, data.target_id)["owner_id"]
     else:
@@ -61,10 +69,12 @@ def report(ctx: Ctx, user: dict, data: ReportIn) -> int:
 
 
 def reports(ctx: Ctx, status: str | None) -> list[dict]:
+    """Yönetici şikayet kuyruğu. Çok kişi tarafından şikayet edilenler üstte gelir."""
     return repo.reports(ctx.conn, status, None, ctx.settings.report_flag_threshold)
 
 
 def resolve(ctx: Ctx, admin: dict, report_id: int, status: str, note: str) -> dict:
+    """Yönetici şikayeti çözer veya reddeder. Şikayet eden kişiye bildirim gider."""
     with transaction(ctx.conn):
         row = repo.report(ctx.conn, report_id)
         if row is None:

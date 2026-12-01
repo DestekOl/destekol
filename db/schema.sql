@@ -8,114 +8,204 @@ CREATE TABLE schema_migrations (
 ;
 
 CREATE TABLE users (
+    -- Birincil anahtar. INTEGER PRIMARY KEY SQLite'ta rowid ile aynı olduğu için ekstra indeks gerektirmez.
     id                    INTEGER PRIMARY KEY,
+    -- Hesap türü: bireysel kişi mi, dernek/vakıf gibi kurum mu? Kurumlar da ilan açabilir.
     account_type          TEXT NOT NULL DEFAULT 'INDIVIDUAL' CHECK (account_type IN ('INDIVIDUAL', 'ORGANIZATION')),
+    -- Kurum adı. Yalnız kurumsal hesapta dolu olur (tablonun sonundaki CHECK bunu zorunlu kılar).
     organization_name     TEXT CHECK (organization_name IS NULL OR length(organization_name) BETWEEN 2 AND 120),
+    -- Ad ve soyad. trim() ile yalnız boşluktan oluşan "   " gibi değerler boş sayılıp reddedilir.
     first_name            TEXT NOT NULL CHECK (length(trim(first_name)) BETWEEN 1 AND 60),
     last_name             TEXT NOT NULL CHECK (length(trim(last_name)) BETWEEN 1 AND 60),
+    -- E-posta adresi. Hep küçük harf saklanır, böylece Ali@x.com ile ali@x.com iki ayrı hesap olamaz.
+    -- LIKE deseni en az "a@b.c" biçimini ister: bir karakter, @, bir karakter, nokta, bir karakter.
     email                 TEXT NOT NULL UNIQUE CHECK (email = lower(email) AND email LIKE '%_@_%._%'),
+    -- Cep telefonu, +905XXXXXXXXX biçiminde 13 karakter. Zorunlu değil ama doluysa tekil olmalı.
+    -- NOT GLOB '*[^0-9]*' "rakam olmayan karakter yok" demektir, yani + işaretinden sonrası yalnız rakamdır.
     phone                 TEXT UNIQUE CHECK (
         phone IS NULL OR (length(phone) = 13 AND phone LIKE '+905%' AND substr(phone, 2) NOT GLOB '*[^0-9]*')
     ),
+    -- Parola özeti (hash). Düz parola hiçbir zaman saklanmaz, sızıntıda bile geri çevrilemez.
     password_hash         TEXT NOT NULL,
-    -- Bumped on password change / suspension: every token issued before that stops working.
+    -- Parola değişince veya hesap askıya alınınca artırılır: öncesinde verilmiş tüm oturum anahtarları geçersiz olur.
     token_version         INTEGER NOT NULL DEFAULT 0,
-    -- Giving and receiving are roles in a request, not in an account; only administration is a separate role.
+    -- Bağış vermek ve almak hesabın rolü değil, talebin rolüdür. Ayrı rol yalnız yönetim için vardır.
     role                  TEXT NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN')),
+    -- Hesap durumu. DELETED kayıt silinmez, yalnız işaretlenir: geçmiş talepler ve puanlar bozulmasın diye.
     status                TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED', 'DELETED')),
+    -- Askıya alma veya silme nedeni (yönetici notu). Normal hesapta boştur.
     status_reason         TEXT,
 
-    email_verified_at     TEXT,
-    phone_verified_at     TEXT,
-    edu_email             TEXT UNIQUE,
-    edu_verified_at       TEXT,
-
-    -- The T.C. number is never stored: the HMAC keeps it unique, the mask is for display.
-    identity_status       TEXT NOT NULL DEFAULT 'NONE'
-                          CHECK (identity_status IN ('NONE', 'PENDING', 'APPROVED', 'REJECTED')),
-    identity_name         TEXT,
-    tc_hash               TEXT UNIQUE,
-    tc_masked             TEXT,
-    birth_year            INTEGER CHECK (birth_year IS NULL OR birth_year BETWEEN 1900 AND 2100),
-    identity_note         TEXT,
-    identity_submitted_at TEXT,
-
-    -- Counters are maintained only by triggers (0007); v_counter_drift proves they match the requests.
+    -- Verilen toplam adet. Yalnız trigger'lar günceller (0007), elle değiştirilmez.
+    -- v_counter_drift görünümü bu sayaçların gerçek teslimlerle tuttuğunu kanıtlar.
     given_count           INTEGER NOT NULL DEFAULT 0 CHECK (given_count >= 0),
+    -- Alınan toplam adet. Yine yalnız trigger günceller.
     received_count        INTEGER NOT NULL DEFAULT 0 CHECK (received_count >= 0),
+    -- Toplanan puan. Puan kuralı point_rules tablosundan okunur, negatife düşemez.
     points                INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
 
+    -- KVKK aydınlatma metninin kabul edildiği an. Kayıt için zorunludur, yasal kanıt olarak saklanır.
     kvkk_accepted_at      TEXT NOT NULL,
+    -- Kaydın oluşturulduğu an (UTC, sabit genişlikli metin).
     created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 
+    -- Tablo düzeyinde kural: kurumsal hesabın kurum adı olmak zorunda, bireysel hesabın ise olmamak zorunda.
+    -- İki taraf da doğru/yanlış ifadesi olduğu için eşitlik her iki yanlışı birden yakalar.
     CHECK ((account_type = 'ORGANIZATION') = (organization_name IS NOT NULL))
+) STRICT;
+
+CREATE TABLE user_verifications (
+    -- Doğrulamanın sahibi.
+    user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Doğrulanan kanal. Kimlik burada değildir, çünkü o kodla değil yönetici incelemesiyle onaylanır.
+    channel     TEXT NOT NULL CHECK (channel IN ('email', 'phone', 'edu')),
+    -- Kanıtlanan adres veya numara. Öğrenci e-postası yalnız burada durur.
+    target      TEXT NOT NULL,
+    -- Doğrulandığı an.
+    verified_at TEXT NOT NULL,
+    -- Kişi başına kanal başına tek doğrulama.
+    PRIMARY KEY (user_id, channel),
+    -- Aynı adres iki hesapta doğrulanmış olamaz (ör. tek öğrenci e-postasıyla iki öğrenci rozeti alınamaz).
+    UNIQUE (channel, target)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE identity_applications (
+    id           INTEGER PRIMARY KEY,
+    -- Başvuran kişi.
+    user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Başvurunun durumu: inceleniyor, onaylandı, reddedildi. Hiç başvurmayan kişinin satırı yoktur.
+    status       TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    -- Kimlikte yazan ad soyad (yönetici karşılaştırması için).
+    full_name    TEXT NOT NULL,
+    -- T.C. numarasının gizli anahtarlı özeti. UNIQUE: aynı kimlikle iki hesap açılamaz.
+    -- Ret anında boşaltılır ki numaranın gerçek sahibi başka bir hesapla başvurabilsin.
+    tc_hash      TEXT UNIQUE,
+    -- Ekranda gösterilen maskeli T.C. numarası (ör. 123*****01).
+    tc_masked    TEXT NOT NULL,
+    -- Doğum yılı. Yalnız yıl tutulur, tam doğum tarihi kişisel veri olduğu için saklanmaz.
+    birth_year   INTEGER NOT NULL CHECK (birth_year BETWEEN 1900 AND 2100),
+    -- Başvurunun yapıldığı an.
+    submitted_at TEXT NOT NULL,
+    -- Kararı veren yönetici, karar anı ve notu (ör. ret nedeni). İnceleme bitene kadar boştur.
+    reviewed_by  INTEGER REFERENCES users (id),
+    reviewed_at  TEXT,
+    note         TEXT,
+    -- İncelenen başvurunun karar anı ve karar vereni vardır, bekleyeninki yoktur.
+    CHECK ((status = 'PENDING') = (reviewed_at IS NULL)),
+    CHECK ((reviewed_at IS NULL) = (reviewed_by IS NULL)),
+    -- Reddedilen başvurunun özeti silinir, diğerlerininki zorunludur.
+    CHECK ((status = 'REJECTED') = (tc_hash IS NULL))
 ) STRICT;
 
 CREATE TABLE addresses (
     id           INTEGER PRIMARY KEY,
+    -- Adresin sahibi. CASCADE: kullanıcı kaydı tamamen silinirse adresleri de gider.
     user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Kullanıcının verdiği kısa ad ("Ev", "İş"). Aynı kişide tekrar edemez (tablo sonundaki UNIQUE).
     title        TEXT NOT NULL CHECK (length(title) BETWEEN 2 AND 40),
+    -- İl.
     city         TEXT NOT NULL,
+    -- İlçe.
     district     TEXT NOT NULL,
+    -- Mahalle. Zorunlu değildir.
     neighborhood TEXT,
+    -- Sokak, bina ve daire gibi açık adres satırı. Zorunlu değildir, gizlilik için ilanda gösterilmez.
     line         TEXT,
+    -- Enlem. Dünya üzerinde -90 ile 90 arasında olmalıdır, saçma koordinat (ör. 500) kaydedilemez.
     latitude     REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    -- Boylam. -180 ile 180 arasındadır.
     longitude    REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    -- Varsayılan adres mi? SQLite'ta mantıksal tip yok, 0 ve 1 kullanılır, CHECK başka değeri engeller.
     is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
     created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    -- Ayşe iki adresine de "Ev" derse hangisinin kastedildiği belli olmaz, bu yüzden başlık kişi başına tekildir.
     UNIQUE (user_id, title)
 ) STRICT;
 
 CREATE TABLE verification_codes (
     id          INTEGER PRIMARY KEY,
+    -- Kodun gönderildiği kişi.
     user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Kodun amacı: email, phone, edu doğrulaması veya reset (parola sıfırlama).
     channel     TEXT NOT NULL CHECK (channel IN ('email', 'phone', 'edu', 'reset')),
+    -- Kodun gönderildiği adres veya numara. Kod gönderildikten sonra kişi e-postasını değiştirirse
+    -- eski adrese giden kodun yeni adresi doğrulamasına izin vermemek için saklanır.
     target      TEXT NOT NULL,
+    -- Kodun özeti. Veritabanı sızsa bile 6 haneli kod doğrudan okunamaz.
     code_hash   TEXT NOT NULL,
+    -- Yanlış deneme sayısı. Belli bir sayıyı aşan kod kullanılamaz, böylece 6 haneli kod kaba kuvvetle bulunamaz.
     attempts    INTEGER NOT NULL DEFAULT 0,
+    -- Son geçerlilik anı. Bu andan sonra kod doğru bile olsa kabul edilmez.
     expires_at  TEXT NOT NULL,
+    -- Kodun kullanıldığı an. Dolu ise kod harcanmıştır, ikinci kez kullanılamaz.
     consumed_at TEXT,
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
 
 CREATE TABLE categories (
     id          INTEGER PRIMARY KEY,
+    -- Program içinde kullanılan kısa kimlik (FOOD, BOOK...). Büyük harf zorunlu ve tekil: iki kategori aynı kodu
+    -- taşıyamaz.
     code        TEXT NOT NULL UNIQUE CHECK (code = upper(code)),
+    -- Ekranda görünen ad (Yemek & Erzak). Tekildir, aynı adlı iki kategori kafa karıştırır.
     name        TEXT NOT NULL UNIQUE,
+    -- Kısa açıklama. Kategori seçim ekranında gösterilir.
     description TEXT NOT NULL DEFAULT '',
+    -- Ekranda kullanılacak simge adı.
     icon        TEXT NOT NULL DEFAULT 'box',
-    -- Perishable categories get a short lifetime and need a hygiene confirmation.
+    -- Çabuk bozulan kategori mi (yemek gibi)? Öyleyse ilanın ömrü kısa olur ve hijyen beyanı istenir.
     perishable  INTEGER NOT NULL DEFAULT 0 CHECK (perishable IN (0, 1)),
+    -- Pasif kategori yeni ilan almaz ama eski ilanlar bozulmaz. Kategori silinmez, pasife alınır.
     active      INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    -- Listede görünme sırası. Küçük olan önce gelir.
     sort_order  INTEGER NOT NULL DEFAULT 100
 ) STRICT;
 
 CREATE TABLE listings (
     id                 INTEGER PRIMARY KEY,
+    -- İlan sahibi. RESTRICT: ilanı olan kullanıcı satırı silinemez (zaten kullanıcılar silinmez, anonimleştirilir).
     owner_id           INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- OFFER: bağış veriyorum. NEED: ihtiyacım var. Veren ve alan taraf buna göre belirlenir (v_requests).
     kind               TEXT NOT NULL CHECK (kind IN ('OFFER', 'NEED')),
+    -- Kategori. RESTRICT: ilanı olan kategori silinemez, yalnız pasife alınır.
     category_id        INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    -- Başlık. trim ile yalnız boşluktan oluşan başlık reddedilir.
     title              TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 3 AND 120),
+    -- Serbest açıklama.
     description        TEXT NOT NULL DEFAULT '',
+    -- Eşyanın durumu. Zorunlu değil: yemek gibi kategorilerde anlamsızdır.
     condition          TEXT CHECK (condition IN ('NEW', 'LIKE_NEW', 'GOOD', 'USED')),
+    -- İlk adet. 1 ile 100 arası: tek ilanla yüzlerce parça vermek yerine ayrı ilan açılması beklenir.
     total_quantity     INTEGER NOT NULL DEFAULT 1 CHECK (total_quantity BETWEEN 1 AND 100),
+    -- Kalan adet. 0 ile ilk adet arasında kalmak zorundadır: stok eksiye düşemez ve ilk adedi aşamaz.
+    -- Onaylanan talep düşürür, iptal geri ekler. Elle değil trigger'larla (0007) değişir.
     remaining_quantity INTEGER NOT NULL CHECK (remaining_quantity BETWEEN 0 AND total_quantity),
+    -- Yemek ilanında verenin hijyen koşullarını onayladığı beyan.
     hygiene_confirmed  INTEGER NOT NULL DEFAULT 0 CHECK (hygiene_confirmed IN (0, 1)),
+    -- İlanın açıldığı kayıtlı adres. Adres silinirse alan boşalır (SET NULL), ilan ve konumu bozulmaz.
     address_id         INTEGER REFERENCES addresses (id) ON DELETE SET NULL,
-    -- Copied from the address: a later address edit must not move an existing listing.
+    -- İl, ilçe ve koordinat adresten kopyalanır: kişi adresini sonradan değiştirse de mevcut ilan yerinden oynamaz.
     city               TEXT NOT NULL,
     district           TEXT NOT NULL,
     latitude           REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude          REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    -- Yüklenen fotoğrafın upload klasöründeki yolu. Dosya veritabanında değil diskte durur.
     photo_path         TEXT,
-    -- Two independent questions: "did an admin approve it?" and "where is it in its life?"
+    -- İki bağımsız soru: "yönetici onayladı mı?" (review_status) ve "ilan hayatının neresinde?" (status).
+    -- Onay bekleyen ilan ACTIVE olabilir ama yayına girmez, onaylı ilan da kapalı olabilir.
     review_status      TEXT NOT NULL DEFAULT 'PENDING' CHECK (review_status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    -- Yöneticinin onay veya ret notu (ret gerekçesi).
     review_note        TEXT,
+    -- İncelemeyi yapan yönetici ve zamanı.
     reviewed_by        INTEGER REFERENCES users (id),
     reviewed_at        TEXT,
+    -- Yaşam durumu: ACTIVE yayında, EXHAUSTED stok bitti ama teslimler sürüyor, COMPLETED bütün teslimler bitti,
+    -- CLOSED sahibi kapattı, EXPIRED süresi doldu, REMOVED yönetici kaldırdı.
     status             TEXT NOT NULL DEFAULT 'ACTIVE'
                        CHECK (status IN ('ACTIVE', 'EXHAUSTED', 'COMPLETED', 'CLOSED', 'EXPIRED', 'REMOVED')),
+    -- Kapanma veya kaldırma nedeni.
     status_reason      TEXT,
+    -- Son yayın zamanı. Yemek ilanında kısa, diğerlerinde uzundur. Bakım turu süresi dolanları EXPIRED yapar.
     expires_at         TEXT NOT NULL,
     created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -123,13 +213,18 @@ CREATE TABLE listings (
 
 CREATE TABLE tags (
     id    INTEGER PRIMARY KEY,
+    -- Özellik adı (renk, beden...). Boş veya yalnız boşluktan oluşan anahtar olmaz.
     key   TEXT NOT NULL CHECK (length(trim(key)) BETWEEN 1 AND 30),
+    -- Özellik değeri (siyah, m...).
     value TEXT NOT NULL CHECK (length(trim(value)) BETWEEN 1 AND 60),
+    -- Aynı çift iki kez saklanmaz: "renk siyah" bir tanedir ve bütün ilanlar onu paylaşır.
     UNIQUE (key, value)
 ) STRICT;
 
 CREATE TABLE listing_tags (
+    -- İlan silinirse etiket bağlantıları da gider (CASCADE). Etiketin kendisi başka ilanlarda kalır.
     listing_id INTEGER NOT NULL REFERENCES listings (id) ON DELETE CASCADE,
+    -- Kullanımdaki etiket silinemez (RESTRICT): kimsenin bağlı olmadığı etiket ancak elle temizlenebilir.
     tag_id     INTEGER NOT NULL REFERENCES tags (id) ON DELETE RESTRICT,
     PRIMARY KEY (listing_id, tag_id)
 ) STRICT, WITHOUT ROWID;
@@ -137,60 +232,90 @@ CREATE TABLE listing_tags (
 CREATE TABLE quota_uses (
     id         INTEGER PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Hakkın neye harcandığı: ihtiyaç ilanı açmaya veya talep göndermeye.
     reason     TEXT NOT NULL CHECK (reason IN ('NEED_LISTING', 'REQUEST')),
+    -- Harcamanın bağlı olduğu kaydın numarası (ilan veya talep id'si). Yabancı anahtar değildir, çünkü reason'a göre
+    -- iki farklı tabloyu gösterir.
     ref_id     INTEGER NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    -- Aynı kayıt için hak iki kez düşülemez (tekrarlanan istek veya hata durumunda çifte sayım olmasın).
     UNIQUE (reason, ref_id)
 ) STRICT;
 
 CREATE TABLE requests (
     id            INTEGER PRIMARY KEY,
+    -- Talep edilen ilan. RESTRICT: talebi olan ilan silinemez.
     listing_id    INTEGER NOT NULL REFERENCES listings (id) ON DELETE RESTRICT,
+    -- Talebi gönderen kişi.
     requester_id  INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- İstenen adet. En az 1. İlandaki kalan adedi aşıp aşmadığını trigger denetler (başka tabloya bakmak gerekir).
     quantity      INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 1),
+    -- Talep eden kişinin kısa notu (ör. beden uygun).
     note          TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+    -- Durum makinesi: PENDING -> APPROVED veya REJECTED veya CANCELLED, APPROVED -> DELIVERED veya CANCELLED.
+    -- Hangi geçişlerin yasal olduğunu trg_requests_transition_guard denetler.
     status        TEXT NOT NULL DEFAULT 'PENDING'
                   CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'DELIVERED')),
-    -- Why it ended: OWNER, LISTING_CLOSED, NO_SHOW, ACCOUNT_CLOSED...
+    -- Talebin neden bittiği: OWNER, LISTING_CLOSED, NO_SHOW, ACCOUNT_CLOSED gibi bir kod.
     status_reason TEXT,
+    -- İptali yapan kişi (iki taraftan biri veya hesap kapanışında sistem adına işlemi yapan).
     cancelled_by  INTEGER REFERENCES users (id),
     created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    -- Sahibinin kabul veya ret verdiği an.
     decided_at    TEXT,
+    -- Teslimin gerçekleştiği an.
     delivered_at  TEXT
 ) STRICT;
 
 CREATE TABLE handovers (
+    -- Hangi talebin kodu. Birincil anahtar olduğu için talep başına tek kod olur.
     request_id INTEGER PRIMARY KEY REFERENCES requests (id) ON DELETE CASCADE,
+    -- QR içindeki uzun rastgele anahtar. Tekil ve en az 32 karakter: tahmin edilemesin.
     token      TEXT NOT NULL UNIQUE CHECK (length(token) >= 32),
+    -- Elle yazılan 6 haneli PIN. NOT GLOB '*[^0-9]*' yalnız rakam olmasını zorunlu kılar.
     pin        TEXT NOT NULL CHECK (length(pin) = 6 AND pin NOT GLOB '*[^0-9]*'),
+    -- Kodun doğru girildiği an. Dolu olması "teslim kanıtlandı" demektir.
     used_at    TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
 
 CREATE TABLE safe_points (
     id         INTEGER PRIMARY KEY,
+    -- Yerin adı.
     name       TEXT NOT NULL,
+    -- Yerin türü. Ekrandaki etiketler api/config/catalog.py içindedir.
     type       TEXT NOT NULL CHECK (type IN ('POLICE', 'MUNICIPALITY', 'CAMPUS', 'MALL', 'PTT', 'OTHER')),
     city       TEXT NOT NULL,
     district   TEXT NOT NULL,
+    -- Açık adres.
     address    TEXT NOT NULL,
+    -- Konum. Dünya sınırları dışında değer kaydedilemez.
     latitude   REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude  REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    -- Kapalı nokta (active = 0) önerilmez. Silinmez: geçmiş buluşmalar bu noktaya bağlıdır.
     active     INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
 
 CREATE TABLE meetings (
     id             INTEGER PRIMARY KEY,
+    -- Talep başına tek buluşma: UNIQUE. Yeniden planlama yeni satır açmaz, mevcut satırı günceller.
     request_id     INTEGER NOT NULL UNIQUE REFERENCES requests (id) ON DELETE CASCADE,
+    -- Seçilen güvenli nokta. RESTRICT: buluşması olan nokta silinemez.
     safe_point_id  INTEGER NOT NULL REFERENCES safe_points (id) ON DELETE RESTRICT,
+    -- Buluşma saati. Boş olabilir: önce yer belirlenip saat sonra konuşulabilir.
     meeting_at     TEXT,
+    -- Durum: SCHEDULED planlı, COMPLETED teslimle bitti, CANCELLED talep iptal oldu, NO_SHOW biri gelmedi.
     status         TEXT NOT NULL DEFAULT 'SCHEDULED'
                    CHECK (status IN ('SCHEDULED', 'COMPLETED', 'CANCELLED', 'NO_SHOW')),
+    -- Gelmeyen kişi. Yalnız NO_SHOW durumunda dolu olur (aşağıdaki CHECK).
     absent_user_id INTEGER REFERENCES users (id),
+    -- Planı yapan kişi.
     set_by         INTEGER NOT NULL REFERENCES users (id),
     created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    -- Tutarlılık kuralı: durum NO_SHOW ise gelmeyen kişi mutlaka yazılı, değilse mutlaka boş olmalı.
+    -- Böylece "gelmedi" denip kimin gelmediği belirsiz kalamaz ve tersine, gelmeyen kişi yazılıyken durum başka olamaz.
     CHECK ((status = 'NO_SHOW') = (absent_user_id IS NOT NULL))
 ) STRICT;
 
@@ -198,7 +323,9 @@ CREATE TABLE messages (
     id         INTEGER PRIMARY KEY,
     request_id INTEGER NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
     sender_id  INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- Mesaj metni. Yalnız boşluktan oluşan veya 1000 karakteri aşan mesaj kaydedilmez.
     body       TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 1000),
+    -- Karşı tarafın okuduğu an. NULL ise okunmamıştır (okunmamış mesaj sayısı bundan çıkar).
     read_at    TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
@@ -206,65 +333,97 @@ CREATE TABLE messages (
 CREATE TABLE ratings (
     id         INTEGER PRIMARY KEY,
     request_id INTEGER NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+    -- Puanı veren kişi.
     rater_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- Puanlanan kişi.
     ratee_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- 1 ile 5 arası puan. Sınır dışı değer kaydedilemez.
     score      INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
+    -- İsteğe bağlı yorum.
     comment    TEXT NOT NULL DEFAULT '' CHECK (length(comment) <= 400),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    -- Bir talepte her kişi yalnız bir kez puan verebilir. Aksi halde biri kendine dost bir hesapla puanı şişirebilirdi.
     UNIQUE (request_id, rater_id),
+    -- Kimse kendini puanlayamaz.
     CHECK (rater_id <> ratee_id)
 ) STRICT;
 
 CREATE TABLE user_badges (
     user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Rozet kodu (FIRST_STEP, VOLUNTEER...). Yabancı anahtar yoktur çünkü rozet listesi tabloda değil katalogdadır.
     code       TEXT NOT NULL,
+    -- Rozetin kazanıldığı an.
     awarded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     PRIMARY KEY (user_id, code)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE reports (
     id              INTEGER PRIMARY KEY,
+    -- Şikayet eden kişi.
     reporter_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- Hedefin türü ve numarası.
     target_type     TEXT NOT NULL CHECK (target_type IN ('LISTING', 'USER')),
     target_id       INTEGER NOT NULL,
+    -- Şikayet edilen kişi: hedef ilansa ilanın sahibi, kullanıcıysa kendisi. Kuyrukta "kim kaç kez şikayet edildi"
+    -- sayımı bu sütunla yapılır.
     subject_user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    -- Şikayet nedeni.
     reason          TEXT NOT NULL CHECK (reason IN ('FRAUD', 'INAPPROPRIATE', 'NO_SHOW', 'SPAM', 'OTHER')),
+    -- Ayrıntı metni.
     details         TEXT NOT NULL DEFAULT '' CHECK (length(details) <= 1000),
+    -- Durum: OPEN incelenmeyi bekliyor, RESOLVED çözüldü, DISMISSED yersiz bulundu.
     status          TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'RESOLVED', 'DISMISSED')),
+    -- Yöneticinin sonuç notu.
     resolution      TEXT,
+    -- Sonuçlandıran yönetici ve zamanı.
     resolved_by     INTEGER REFERENCES users (id),
     created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     resolved_at     TEXT,
+    -- Kimse kendini şikayet edemez.
     CHECK (reporter_id <> subject_user_id)
 ) STRICT;
 
 CREATE TABLE point_rules (
+    -- Kural adı (başlangıç satırı DELIVERY_PER_UNIT, 0008 dosyasında).
     code   TEXT PRIMARY KEY,
+    -- Verilen puan. Negatif olamaz: puan cezası bu tablonun işi değildir.
     points INTEGER NOT NULL CHECK (points >= 0)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE notifications (
     id          INTEGER PRIMARY KEY,
+    -- Bildirimi alacak kişi.
     user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Bildirim türü (request.approved, message.new...). Şablonu ve istemcideki simgeyi seçer.
     kind        TEXT NOT NULL,
     title       TEXT NOT NULL,
     body        TEXT NOT NULL,
+    -- Bildirimin ait olduğu kayıt (tür ve numara): istemci tıklanınca doğru ekrana gitsin diye. İkisi de boş olabilir.
     target_type TEXT,
     target_id   INTEGER,
+    -- Okunduğu an. NULL ise okunmamıştır.
     read_at     TEXT,
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
 
 CREATE TABLE audit_logs (
     id         INTEGER PRIMARY KEY,
+    -- İşlemi yapan kişi. Sistem kaynaklı olaylarda boş olabilir.
     actor_id   INTEGER REFERENCES users (id) ON DELETE RESTRICT,
+    -- Olay adı (user.registered, request.delivered...).
     action     TEXT NOT NULL,
+    -- Olayın ayrıntıları JSON metni olarak. json_valid, bozuk JSON'un kaydedilmesini engeller.
     detail     TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(detail)),
+    -- İşlemin geldiği IP adresi.
     ip_address TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
 
-CREATE INDEX ix_users_identity_status ON users (identity_status);
+CREATE UNIQUE INDEX uq_identity_open ON identity_applications (user_id) WHERE status <> 'REJECTED';
+
+CREATE INDEX ix_identity_user ON identity_applications (user_id, id);
+
+CREATE INDEX ix_identity_status ON identity_applications (status);
 
 CREATE UNIQUE INDEX uq_addresses_default ON addresses (user_id) WHERE is_default = 1;
 
@@ -306,6 +465,11 @@ CREATE INDEX ix_notifications_inbox ON notifications (user_id, read_at);
 CREATE INDEX ix_audit_logs_action ON audit_logs (action, id);
 
 CREATE VIEW v_requests AS
+-- v_requests: talep satırı artı ilan bilgisi ve türetilen taraflar.
+-- Bağış ilanında (OFFER) sahibi verir, talep eden alır. İhtiyaç ilanında (NEED) sahibi alır, talep eden (yardım eden)
+-- verir.
+-- Trigger'lar (puan, sayaç, mesaj ve değerlendirme denetimi) ve repository sorguları "kim veren kim alan" sorusunu bu
+-- görünümle cevaplar.
 SELECT r.*,
        l.owner_id,
        l.kind                                                           AS listing_kind,
@@ -315,7 +479,30 @@ SELECT r.*,
 FROM requests r
 JOIN listings l ON l.id = r.listing_id;
 
+CREATE VIEW v_users AS
+-- v_users: hesap satırı artı onay durumu. Onay bilgileri ayrı tablolarda durur, okuyan kod tek satırda görür.
+-- Doğrulanmamış kanalın zamanı NULL gelir. Kimlik durumu kişinin son başvurusundan okunur, hiç başvurmadıysa NONE olur.
+SELECT u.*,
+       e.verified_at               AS email_verified_at,
+       p.verified_at               AS phone_verified_at,
+       s.target                    AS edu_email,
+       s.verified_at               AS edu_verified_at,
+       coalesce(i.status, 'NONE')  AS identity_status,
+       i.full_name                 AS identity_name,
+       i.tc_masked                 AS tc_masked,
+       i.birth_year                AS birth_year,
+       i.note                      AS identity_note,
+       i.submitted_at              AS identity_submitted_at
+FROM users u
+LEFT JOIN user_verifications e ON e.user_id = u.id AND e.channel = 'email'
+LEFT JOIN user_verifications p ON p.user_id = u.id AND p.channel = 'phone'
+LEFT JOIN user_verifications s ON s.user_id = u.id AND s.channel = 'edu'
+LEFT JOIN identity_applications i ON i.id = (SELECT max(id) FROM identity_applications WHERE user_id = u.id);
+
 CREATE VIEW v_listings AS
+-- v_listings: ilan satırı artı kategori adı ve sahibin herkese açık özet bilgisi.
+-- İlan akışı, ilan ayrıntısı ve yönetici listeleri tek JOIN yazmadan bu görünümden okur. Sahibin yalnız
+-- herkese açık alanları (ad, doğrulama durumu, puan) çekilir, e-posta ve telefon gibi özel alanlar yoktur.
 SELECT l.*,
        c.code              AS category_code,
        c.name              AS category_name,
@@ -329,14 +516,22 @@ SELECT l.*,
        u.points            AS owner_points
 FROM listings l
 JOIN categories c ON c.id = l.category_id
-JOIN users u ON u.id = l.owner_id;
+JOIN v_users u ON u.id = l.owner_id;
 
 CREATE VIEW v_user_ratings AS
+-- v_user_ratings: kişi başına puan ortalaması (iki ondalık) ve değerlendirme sayısı. Profil sayfası ve "Güvenilir"
+-- rozeti kullanır.
+-- Hiç puanı olmayan kişi bu görünümde yer almaz.
 SELECT ratee_id AS user_id, round(avg(score), 2) AS average, count(*) AS count
 FROM ratings
 GROUP BY ratee_id;
 
 CREATE VIEW v_counter_drift AS
+-- v_counter_drift: kullanıcı sayaçlarının gerçek teslimlerle uyuşmadığı kayıtlar. Her zaman BOŞ olmalıdır.
+-- given_count ve received_count yalnız trigger'larla artar. Bu görünüm, her kullanıcı için gerçek teslimleri (DELIVERED
+-- talepler) yeniden toplar ve saklanan sayaçla karşılaştırır. Satır görünüyorsa biri sayacı trigger dışında
+-- değiştirmiştir.
+-- Testlerin her sonunda ve elle "SELECT * FROM v_counter_drift" ile denetlenir.
 SELECT *
 FROM (SELECT u.id AS user_id, u.given_count, u.received_count,
              (SELECT coalesce(sum(quantity), 0) FROM v_requests
@@ -347,6 +542,9 @@ FROM (SELECT u.id AS user_id, u.given_count, u.received_count,
 WHERE given_count <> real_given OR received_count <> real_received;
 
 CREATE VIEW v_stock_drift AS
+-- v_stock_drift: ilan stoğunun talep kayıtlarıyla uyuşmadığı ilanlar. Her zaman BOŞ olmalıdır.
+-- Kural: kalan adet = ilk adet eksi onaylı veya teslim edilmiş taleplerin toplamı. Örnek: 5 adetlik ilanda Ayşe 3 adet,
+-- Mehmet 1 adet onaylandıysa kalan 1 olmalıdır. Başka bir değer stoğun trigger dışında değiştirildiğini gösterir.
 SELECT *
 FROM (SELECT l.id AS listing_id, l.total_quantity, l.remaining_quantity,
              (SELECT coalesce(sum(r.quantity), 0) FROM requests r
@@ -356,6 +554,12 @@ WHERE remaining_quantity <> total_quantity - reserved;
 
 CREATE TRIGGER trg_requests_insert_guard
 BEFORE INSERT ON requests
+-- Yeni talep eklenirken dört kuralı denetler:
+-- 1) Talep her zaman PENDING başlar (doğrudan APPROVED eklenip onay atlanamaz).
+-- 2) Kimse kendi ilanına talep gönderemez.
+-- 3) İlan onaylı, yayında ve süresi dolmamış olmalı. Onay bekleyen veya kapanmış ilana talep açılamaz.
+-- 4) İstenen adet ilandaki kalan adedi aşamaz. Örnek: 2 adet kalmışken 3 istenemez.
+-- Bunlar başka tabloya (listings) bakmayı gerektirdiği için CHECK ile yazılamaz, trigger gerekir.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:request.must_start_pending') WHERE NEW.status <> 'PENDING';
     SELECT RAISE(ABORT, 'destekol:request.own_listing')
@@ -373,18 +577,25 @@ BEFORE UPDATE OF status ON requests
 WHEN OLD.status <> NEW.status
  AND NOT (OLD.status = 'PENDING' AND NEW.status IN ('APPROVED', 'REJECTED', 'CANCELLED'))
  AND NOT (OLD.status = 'APPROVED' AND NEW.status IN ('DELIVERED', 'CANCELLED'))
+-- Yasal olmayan durum geçişini reddeder. Örnekler: reddedilmiş talep sonradan onaylanamaz, beklerken doğrudan teslim
+-- edilemez, teslim edilmiş talep geri alınamaz. WHEN koşulu "durum değişiyor ve izin verilen geçişlerden hiçbiri değil"
+-- demektir. Böylece talep yaşam döngüsü tek yönlüdür ve geçmiş bozulamaz.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:request.illegal_transition');
 END;
 
 CREATE TRIGGER trg_requests_frozen_columns
 BEFORE UPDATE OF listing_id, requester_id, quantity ON requests
+-- Talebin ilanı, sahibi ve adedi sonradan değiştirilemez. Stok hesapları ve puanlar bu üç değere dayanır: onaylandıktan
+-- sonra adedin 1'den 50'ye çıkarılması stoğu ve puanı bozardı.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:request.immutable');
 END;
 
 CREATE TRIGGER trg_requests_no_delete
 BEFORE DELETE ON requests
+-- Talep silinemez, yalnız iptal edilebilir. Teslim geçmişi, puanlar, değerlendirmeler ve istatistikler talep
+-- kayıtlarına dayanır. Silme bunları sessizce bozar.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:request.cannot_delete');
 END;
@@ -392,6 +603,9 @@ END;
 CREATE TRIGGER trg_requests_approve_guard
 BEFORE UPDATE OF status ON requests
 WHEN OLD.status = 'PENDING' AND NEW.status = 'APPROVED'
+-- Onay anında stok yeniden denetlenir. Talep açılırken stok yeterliydi ama aradan geçen sürede başka talepler
+-- onaylanmış olabilir. Örnek: 3 adetlik ilanda 2 + 2 talep bekliyor, ilki onaylanınca kalan 1 olur, ikincisi
+-- reddedilir. Aynı anda iki onay gelse bile yazma işlemleri sıraya girdiği için fazladan satış (oversell) olamaz.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:request.insufficient_stock')
     WHERE NEW.quantity > (SELECT remaining_quantity FROM listings WHERE id = NEW.listing_id);
@@ -400,6 +614,8 @@ END;
 CREATE TRIGGER trg_requests_deliver_guard
 BEFORE UPDATE OF status ON requests
 WHEN OLD.status = 'APPROVED' AND NEW.status = 'DELIVERED'
+-- Teslim kodu (QR veya PIN) doğru girilip handovers.used_at dolmadan talep teslim edilmiş sayılamaz. Veren tek
+-- taraflı olarak "teslim ettim" diyerek puan toplayamaz, alan elinde kodla gerçekten buluşmuş olmalıdır.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:handover.code_required')
     WHERE NOT EXISTS (SELECT 1 FROM handovers WHERE request_id = NEW.id AND used_at IS NOT NULL);
@@ -408,6 +624,8 @@ END;
 CREATE TRIGGER trg_stock_reserve
 AFTER UPDATE OF status ON requests
 WHEN OLD.status = 'PENDING' AND NEW.status = 'APPROVED'
+-- Talep onaylanınca istenen adet ilanın kalan stoğundan düşer (rezerve edilir). Örnek: 5 adetlik ilanda Ayşe 3 adetlik
+-- talebi onaylarsa kalan 2 olur. Stok yalnız bu trigger ile azalır, uygulama kodu kalan adedi elle değiştirmez.
 BEGIN
     UPDATE listings SET remaining_quantity = remaining_quantity - NEW.quantity WHERE id = NEW.listing_id;
 END;
@@ -415,6 +633,8 @@ END;
 CREATE TRIGGER trg_stock_release
 AFTER UPDATE OF status ON requests
 WHEN OLD.status = 'APPROVED' AND NEW.status = 'CANCELLED'
+-- Onaylanmış talep iptal edilirse ayrılan adet ilana geri döner. Örnek: Ayşe 3 montun 1'ini Mehmet'e onaylar, Mehmet
+-- gelmez ve iptal edilir: kalan 2'den yine 3'e çıkar. Bekleyen (henüz stok ayırmamış) talebin iptali stoğa dokunmaz.
 BEGIN
     UPDATE listings SET remaining_quantity = remaining_quantity + OLD.quantity WHERE id = OLD.listing_id;
 END;
@@ -422,6 +642,7 @@ END;
 CREATE TRIGGER trg_listing_exhausted
 AFTER UPDATE OF remaining_quantity ON listings
 WHEN NEW.remaining_quantity = 0 AND NEW.status = 'ACTIVE'
+-- Stok sıfırlanınca yayındaki ilan EXHAUSTED (tükendi) olur: yeni talep almaz ama onaylı teslimler sürer.
 BEGIN
     UPDATE listings SET status = 'EXHAUSTED' WHERE id = NEW.id;
 END;
@@ -429,6 +650,9 @@ END;
 CREATE TRIGGER trg_listing_restocked
 AFTER UPDATE OF remaining_quantity ON listings
 WHEN NEW.remaining_quantity > 0 AND NEW.status = 'EXHAUSTED'
+-- Tükenmiş ilanda stok geri gelirse (onaylı talep iptal edildiğinde veya sahibi adedi artırdığında) ilan yeniden ACTIVE
+-- olur.
+-- Koşul yalnız EXHAUSTED durumuna bakar: CLOSED, EXPIRED veya REMOVED bir ilan stok dönse bile yeniden açılmaz.
 BEGIN
     UPDATE listings SET status = 'ACTIVE' WHERE id = NEW.id;
 END;
@@ -436,6 +660,8 @@ END;
 CREATE TRIGGER trg_listing_completed
 AFTER UPDATE OF status ON requests
 WHEN OLD.status = 'APPROVED' AND NEW.status = 'DELIVERED'
+-- Bir teslim tamamlanınca ilan, stoğu bitmişse ve bekleyen onaylı başka teslim kalmadıysa COMPLETED (tamamlandı) olur.
+-- Stok bitti ama başka onaylı talep teslim bekliyorsa ilan EXHAUSTED kalır, sıra o teslimde gelir.
 BEGIN
     UPDATE listings SET status = 'COMPLETED'
     WHERE id = NEW.listing_id AND status = 'EXHAUSTED'
@@ -445,6 +671,10 @@ END;
 CREATE TRIGGER trg_delivery_statistics
 AFTER UPDATE OF status ON requests
 WHEN OLD.status = 'APPROVED' AND NEW.status = 'DELIVERED'
+-- Teslimde gerçek verenin verilen adedi ve puanı, alanın alınan adedi artar. Gerçek veren v_requests görünümünden
+-- bulunur: bağış ilanında ilan sahibi, ihtiyaç ilanında talep eden. Puan = adet x point_rules tablosundaki
+-- DELIVERY_PER_UNIT değeri. Kural satırı yoksa puan 0 sayılır (coalesce) ve teslim yine de tamamlanır.
+-- Örnek: Ayşe 3 adet verirse ve katsayı 10 ise Ayşe +3 verilen, +30 puan, alan +3 alınan olur.
 BEGIN
     UPDATE users
     SET given_count = given_count + NEW.quantity,
@@ -459,6 +689,7 @@ END;
 CREATE TRIGGER trg_meeting_completed
 AFTER UPDATE OF status ON requests
 WHEN OLD.status = 'APPROVED' AND NEW.status = 'DELIVERED'
+-- Teslim tamamlanınca planlı (SCHEDULED) buluşma COMPLETED olur. Buluşma elle kapatılmak zorunda kalmaz.
 BEGIN
     UPDATE meetings SET status = 'COMPLETED' WHERE request_id = NEW.id AND status = 'SCHEDULED';
 END;
@@ -466,6 +697,9 @@ END;
 CREATE TRIGGER trg_meeting_cancelled
 AFTER UPDATE OF status ON requests
 WHEN OLD.status = 'APPROVED' AND NEW.status = 'CANCELLED'
+-- Onaylı talep iptal edilince planlı buluşma da iptal olur ve teslim kodu silinir: iptal edilmiş bir talebin QR'ı
+-- artık kimseye teslim kanıtı olamaz. NO_SHOW olarak işaretlenmiş buluşmaya dokunulmaz, çünkü yalnız SCHEDULED
+-- olanlar güncellenir.
 BEGIN
     UPDATE meetings SET status = 'CANCELLED' WHERE request_id = NEW.id AND status = 'SCHEDULED';
     DELETE FROM handovers WHERE request_id = NEW.id;
@@ -473,6 +707,8 @@ END;
 
 CREATE TRIGGER trg_handovers_insert_guard
 BEFORE INSERT ON handovers
+-- Teslim kodu yalnız onaylı (APPROVED) talep için oluşturulabilir. Beklemedeki, reddedilmiş veya iptal edilmiş talebe
+-- kod verilemez.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:handover.not_ready')
     WHERE NOT EXISTS (SELECT 1 FROM requests WHERE id = NEW.request_id AND status = 'APPROVED');
@@ -480,6 +716,7 @@ END;
 
 CREATE TRIGGER trg_meetings_insert_guard
 BEFORE INSERT ON meetings
+-- Buluşma yalnız onaylı talep için planlanabilir. Henüz kabul edilmemiş bir talep için yer ve saat belirlenmez.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:meeting.not_approved')
     WHERE NOT EXISTS (SELECT 1 FROM requests WHERE id = NEW.request_id AND status = 'APPROVED');
@@ -487,6 +724,8 @@ END;
 
 CREATE TRIGGER trg_messages_insert_guard
 BEFORE INSERT ON messages
+-- Mesajı yalnız talebin iki tarafı (veren veya alan) yazabilir. Talepten habersiz üçüncü bir kişi mesaj gönderemez.
+-- Hata metni bilerek "talep bulunamadı" der: yabancıya talebin var olduğu bile sezdirilmez.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:request.not_found')
     WHERE NOT EXISTS (SELECT 1 FROM v_requests
@@ -495,6 +734,9 @@ END;
 
 CREATE TRIGGER trg_ratings_insert_guard
 BEFORE INSERT ON ratings
+-- Değerlendirme için üç şart gerekir: talep teslim edilmiş olmalı, puanı veren talebin tarafı olmalı ve puanlanan da
+-- talebin
+-- tarafı olmalı. Böylece teslim olmamış bir işlem hakkında veya hiç tanışmamış iki kişi arasında puan verilemez.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:rating.not_completed')
     WHERE NOT EXISTS (SELECT 1 FROM v_requests
@@ -503,12 +745,44 @@ BEGIN
                         AND NEW.ratee_id IN (giver_id, receiver_id));
 END;
 
+CREATE TRIGGER trg_users_contact_changed
+AFTER UPDATE OF email, phone ON users
+WHEN NEW.email <> OLD.email OR NEW.phone IS NOT OLD.phone
+-- E-posta veya telefon değişince eski adresin doğrulaması silinir: yeni adres yeniden kanıtlanmalıdır.
+-- IS NOT karşılaştırması NULL telefonu da doğru karşılaştırır.
+BEGIN
+    DELETE FROM user_verifications
+    WHERE user_id = NEW.id
+      AND ((channel = 'email' AND target <> NEW.email) OR (channel = 'phone' AND target IS NOT NEW.phone));
+END;
+
+CREATE TRIGGER trg_verifications_insert_guard
+BEFORE INSERT ON user_verifications
+WHEN NEW.channel IN ('email', 'phone')
+-- Yalnız hesapta kayıtlı e-posta ve telefon doğrulanmış sayılabilir. Öğrenci e-postası ayrı bir adres olduğu için dışarıdadır.
+BEGIN
+    SELECT RAISE(ABORT, 'destekol:verify.no_active_code')
+    WHERE NOT EXISTS (SELECT 1 FROM users
+                      WHERE id = NEW.user_id
+                        AND NEW.target = CASE NEW.channel WHEN 'email' THEN email ELSE phone END);
+END;
+
+CREATE TRIGGER trg_identity_review_guard
+BEFORE UPDATE ON identity_applications
+WHEN OLD.status <> 'PENDING'
+-- Sonuçlanmış kimlik başvurusu değiştirilemez. Ret geçmişi böyle korunur, yeniden başvuru yeni satırdır.
+BEGIN
+    SELECT RAISE(ABORT, 'destekol:identity.not_pending');
+END;
+
 CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON audit_logs
+-- Denetim kaydı değiştirilemez: geçmişe dönük olarak "kim ne yaptı" bilgisi saklanamaz veya düzeltilemez.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:audit.append_only');
 END;
 
 CREATE TRIGGER trg_audit_no_delete BEFORE DELETE ON audit_logs
+-- Denetim kaydı silinemez. İz bırakmadan işlem yapmanın yolu kapatılır.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:audit.append_only');
 END;

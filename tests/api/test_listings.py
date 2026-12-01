@@ -1,3 +1,5 @@
+"""İlan testleri: onay akışı, doğrulama, etiket, arama, konum, fotoğraf, kota, süre dolumu ve kategori yönetimi.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -7,16 +9,19 @@ import pytest
 from api.main import run_maintenance
 from tests.conftest import code_of
 
+# Geçerli PNG imzasıyla başlayan küçük sahte dosya (fotoğraf doğrulamasını geçmek için yeterli).
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 
 
 def feed(world, **params) -> list[str]:
+    """Herkese açık ilan akışını verilen süzgeçlerle çağırır ve başlık listesini döndürür."""
     response = world.client.get("/api/v1/listings", params=params)
     assert response.status_code == 200, response.text
     return [item["title"] for item in response.json()["items"]]
 
 
 def test_listing_is_hidden_until_approved(world):
+    """Onaylanmamış ilan akışta yoktur ve başkasına 404 verir. Ret için gerekçe zorunludur, ikinci onay 409 verir."""
     owner, other = world.person(), world.person()
     listing = world.listing(owner, approve=False)
     assert feed(world) == []
@@ -30,6 +35,7 @@ def test_listing_is_hidden_until_approved(world):
 
 
 def test_rejected_listing_can_be_fixed_and_resubmitted(world):
+    """Reddedilen ilan düzeltilince yeniden onaya girer ve eski ret notu silinir."""
     owner = world.person()
     listing = world.listing(owner, approve=False)
     url = f"/admin/listings/{listing['id']}/review"
@@ -39,6 +45,7 @@ def test_rejected_listing_can_be_fixed_and_resubmitted(world):
 
 
 def test_editing_content_needs_a_new_review_but_quantity_does_not(world):
+    """Başlık değişince ilan yeniden onaya girer ve akıştan düşer, yalnız adet değişince onay korunur."""
     owner = world.person()
     listing = world.listing(owner)
     url = f"/listings/{listing['id']}"
@@ -48,6 +55,7 @@ def test_editing_content_needs_a_new_review_but_quantity_does_not(world):
 
 
 def test_review_can_be_switched_off(settings):
+    """İnceleme ayarı kapalıysa ilan doğrudan onaylı yayına girer."""
     from dataclasses import replace
     from tests.conftest import World
     world = World(replace(settings, review_required=False))
@@ -57,6 +65,7 @@ def test_review_can_be_switched_off(settings):
 
 
 def test_unverified_account_cannot_post(world):
+    """Doğrulaması eksik hesap ilan açamaz (403)."""
     user = world.person(verified=False)
     body = {"kind": "OFFER", "category": "BOOK", "title": "Kitap", "address_id": 1}
     assert code_of(user.call("POST", "/listings", 403, json=body)) == "verify.required"
@@ -69,12 +78,14 @@ def test_unverified_account_cannot_post(world):
     ({"tags": [{"key": "a:b", "value": "x"}]}, 422), ({"tags": [{"key": " ", "value": "x"}]}, 422),
 ])
 def test_bad_listing_input(world, change, status):
+    """Hatalı ilan girdileri reddedilir: sınır dışı adet, boş başlık, bilinmeyen kategori, saat dilimsiz bitiş zamanı, iki noktalı etiket anahtarı."""
     owner = world.person()
     body = {"kind": "OFFER", "category": "BOOK", "title": "Kitap", "address_id": owner.address_id, **change}
     owner.call("POST", "/listings", status, json=body)
 
 
 def test_food_is_short_lived(world):
+    """Yemek ilanı kısa ömürlüdür ve durum (condition) taşımaz."""
     owner = world.person()
     listing = world.listing(owner, category="FOOD", hygiene_confirmed=True, condition="NEW")
     lifetime = datetime.fromisoformat(listing["expires_at"]) - datetime.now(timezone.utc)
@@ -83,6 +94,7 @@ def test_food_is_short_lived(world):
 
 
 def test_tags_are_multivalued_and_searchable(world):
+    """Etiketler küçük harfe çevrilir, tekilleştirilir, çok değerli olabilir. Filtre ve metin aramasında bulunur, öneri listesinde kullanım sayısı görünür."""
     owner = world.person()
     tags = [{"key": "Renk", "value": "Siyah"}, {"key": "renk", "value": " BEYAZ "}, {"key": "Beden", "value": "XL"},
             {"key": "renk", "value": "siyah"}]
@@ -100,6 +112,7 @@ def test_tags_are_multivalued_and_searchable(world):
 
 
 def test_too_many_tags_are_rejected(world):
+    """Etiket üst sınırı aşılırsa ilan reddedilir."""
     owner = world.person()
     tags = [{"key": "k", "value": str(n)} for n in range(world.settings.max_tags_per_listing + 1)]
     body = {"kind": "OFFER", "category": "BOOK", "title": "Kitap", "address_id": owner.address_id, "tags": tags}
@@ -107,6 +120,7 @@ def test_too_many_tags_are_rejected(world):
 
 
 def test_search_filters_and_turkish_letters(world):
+    """Arama Türkçe harflere duyarlıdır (I ve İ), % işareti düz karakter sayılır, kategori, tür, şehir ve sayfalama çalışır."""
     owner = world.person()
     world.listing(owner, title="IŞIKLI İSTANBUL lambası", category="TECH")
     world.listing(owner, title="%100 pamuk", category="TEXTILE")
@@ -118,6 +132,7 @@ def test_search_filters_and_turkish_letters(world):
 
 
 def test_location_is_rounded_for_others_and_radius_works(world):
+    """Konum sahibine tam, diğerlerine yuvarlanmış görünür. Yarıçap araması yakın ilanı bulur, uzağı eler."""
     owner, other = world.person(), world.person()
     listing = world.listing(owner)
     url = f"/listings/{listing['id']}"
@@ -128,6 +143,7 @@ def test_location_is_rounded_for_others_and_radius_works(world):
 
 
 def test_only_the_owner_changes_a_listing(world):
+    """Başkasının ilanını düzenleme, kapatma ve fotoğraf yükleme 403 verir."""
     owner, other = world.person(), world.person()
     listing = world.listing(owner)
     for method, path, kwargs in (("PATCH", "", {"json": {"title": "Çalındı"}}), ("POST", "/close", {}),
@@ -136,6 +152,7 @@ def test_only_the_owner_changes_a_listing(world):
 
 
 def test_quantity_cannot_drop_below_reserved(world):
+    """İlan adedi onaylı taleplerin altına indirilemez. Adet tam ayrılana inerse ilan tükenir, artırılırsa yeniden açılır."""
     owner, receiver = world.person(), world.person()
     listing = world.listing(owner, quantity=5)
     world.approved(owner, receiver, listing, 3)
@@ -148,6 +165,7 @@ def test_quantity_cannot_drop_below_reserved(world):
 
 
 def test_photo_is_checked_by_content(world):
+    """Fotoğraf dosya adına değil içeriğe bakılarak doğrulanır, büyük dosya reddedilir, dosya adı sunucuda rastgele üretilir, değişen eski fotoğraf silinir."""
     owner = world.person()
     listing = world.listing(owner)
     url = f"/listings/{listing['id']}/photo"
@@ -157,10 +175,11 @@ def test_photo_is_checked_by_content(world):
     first = owner.call("POST", url, 200, files={"photo": ("../../evil.exe", PNG)}).json()["photo_url"]
     second = owner.call("POST", url, 200, files={"photo": ("a.png", PNG)}).json()["photo_url"]
     assert "evil" not in first and world.client.get(second).status_code == 200
-    assert world.client.get(first).status_code == 404  # replaced file is gone
+    assert world.client.get(first).status_code == 404  # değişen eski dosya silinmiştir
 
 
 def test_weekly_quota_limits_asking_not_giving(world):
+    """Haftalık kota yalnız ihtiyaç ilanını sınırlar, bağış ilanını sınırlamaz. Süre geçince hak yenilenir."""
     user = world.person()
     for n in range(world.settings.weekly_quota_basic):
         world.listing(user, kind="NEED", title=f"İhtiyaç {n}")
@@ -173,6 +192,7 @@ def test_weekly_quota_limits_asking_not_giving(world):
 
 
 def test_open_listing_limit(world):
+    """Aynı anda açık tutulabilecek ilan sayısının üst sınırı vardır."""
     owner = world.person()
     for n in range(world.settings.max_open_listings):
         world.listing(owner, title=f"Kitap {n}", approve=False)
@@ -181,6 +201,7 @@ def test_open_listing_limit(world):
 
 
 def test_expiry_ends_pending_requests_only(world):
+    """Süresi dolan ilanda bekleyen talepler reddedilir, onaylı anlaşma geçerli kalır ve teslim edilebilir."""
     owner, waiting, agreed = world.person(), world.person(), world.person()
     listing = world.listing(owner, quantity=3)
     pending, approved = world.request(waiting, listing), world.approved(owner, agreed, listing)
@@ -192,6 +213,7 @@ def test_expiry_ends_pending_requests_only(world):
 
 
 def test_close_and_admin_remove(world):
+    """Sahibi ilanı kapatabilir (ikinci kez 409). Yönetici kaldırınca onaylı talepler gerekçeyle iptal olur."""
     owner, receiver = world.person(), world.person()
     closed, removed = world.listing(owner), world.listing(owner)
     request_id = world.approved(owner, receiver, removed)
@@ -203,6 +225,7 @@ def test_close_and_admin_remove(world):
 
 
 def test_categories_are_managed_by_admin(world):
+    """Yönetici kategori ekler (tekrar 409), pasife alınan kategori listeden kalkar ve o kategoriye ilan açılamaz."""
     body = {"code": "TOY", "name": "Oyuncak"}
     created = world.admin.post("/admin/categories", body, 201)
     assert code_of(world.admin.call("POST", "/admin/categories", 409, json=body)) == "category.taken"

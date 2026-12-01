@@ -1,3 +1,7 @@
+"""Buluşma servisi: güvenli nokta önerme, buluşma planlama ve gelmedi bildirimi.
+
+Katman: servis. Buluşma yalnız onaylı talepte planlanır (trigger ister). Güvenli noktaları yönetici yönetir.
+"""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -17,9 +21,10 @@ from api.services.notifications import notify
 
 
 def suggest(ctx: Ctx, user: dict, request_id: int) -> list[SafePointOut]:
+    """İki tarafa en uygun güvenli noktaları önerir: iki adresin orta noktasına en yakın aktif noktalar."""
     row = requests.get_for_party(ctx, user, request_id)
     listing = listings_repo.get(ctx.conn, row["listing_id"])
-    # Midpoint between both default addresses is fairest; fall back to the listing location.
+    # İki varsayılan adresin orta noktası en adil yerdir. Adres yoksa ilanın konumu kullanılır.
     ends = [addresses_repo.default(ctx.conn, row[k]) or listing for k in ("giver_id", "receiver_id")]
     lat, lon = midpoint(ends[0]["latitude"], ends[0]["longitude"], ends[1]["latitude"], ends[1]["longitude"])
     ranked = sorted(((haversine_km(lat, lon, p["latitude"], p["longitude"]), p)
@@ -29,6 +34,7 @@ def suggest(ctx: Ctx, user: dict, request_id: int) -> list[SafePointOut]:
 
 
 def plan(ctx: Ctx, user: dict, request_id: int, data: MeetingIn) -> RequestOut:
+    """Buluşma noktasını ve isteğe bağlı saati kaydeder. Geçmiş zaman kabul edilmez, karşı tarafa bildirim gider."""
     if data.meeting_at is not None and data.meeting_at <= utcnow():
         raise AppError("meeting.in_past", 422)
     with transaction(ctx.conn):
@@ -36,7 +42,7 @@ def plan(ctx: Ctx, user: dict, request_id: int, data: MeetingIn) -> RequestOut:
         point = repo.safe_point(ctx.conn, data.safe_point_id)
         if point is None or not point["active"]:
             raise AppError("safe_point.not_found", 404)
-        # trg_meetings_insert_guard rejects requests that are not APPROVED.
+        # Onaylı olmayan talepleri trg_meetings_insert_guard reddeder.
         repo.save(ctx.conn, request_id, point["id"], to_text(data.meeting_at) if data.meeting_at else None,
                   user["id"], now_text())
         notify(ctx, requests.other_party(row, user["id"]), "meeting.set", ("request", request_id),
@@ -46,7 +52,9 @@ def plan(ctx: Ctx, user: dict, request_id: int, data: MeetingIn) -> RequestOut:
 
 
 def report_no_show(ctx: Ctx, user: dict, request_id: int) -> RequestOut:
-    """The other side did not come: the request ends and the stock goes back to the listing."""
+    """Karşı taraf gelmedi: talep iptal olur, stok ilana geri döner. Buluşma saatinden belli bir süre sonra bildirilebilir.
+
+    Bekleme süresi, trafik veya gecikme yüzünden haksız yere “gelmedi” denmesini önler."""
     grace = ctx.settings.no_show_grace_minutes
     with transaction(ctx.conn):
         row = requests.get_for_party(ctx, user, request_id)
@@ -63,13 +71,15 @@ def report_no_show(ctx: Ctx, user: dict, request_id: int) -> RequestOut:
     return requests.out(ctx, user, request_id)
 
 
-# --- safe points ---
+# --- güvenli noktalar ---
 
 def safe_points(ctx: Ctx, city: str | None, include_inactive: bool = False) -> list[dict]:
+    """Güvenli noktalar listesi."""
     return repo.safe_points(ctx.conn, city, include_inactive)
 
 
 def save_safe_point(ctx: Ctx, admin: dict, data: SafePointIn, point_id: int | None = None) -> dict:
+    """Yönetici güvenli nokta ekler veya günceller (silmek yerine pasife alınır, geçmiş buluşmalar bozulmasın)."""
     with transaction(ctx.conn):
         if point_id is None:
             point_id = repo.create_safe_point(ctx.conn, **data.model_dump())
