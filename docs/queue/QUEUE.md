@@ -118,3 +118,17 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 - Left to the user: Cloudflare account, name servers of destekol.com.tr, tunnel token, SMTP.
 
 - Q10 update (2026-12-01): `DestekOl/destekol` is private and holds the code. Members have read; write for the team must be granted by the organization owner.
+
+### Q14
+
+> db nin belgesini yatay yap son haliyle parça parça değil tek olsun
+
+- Change: `tools/draw_tables.py` never splits a table; pages are A4 landscape and a table that does not fit gets its own wider page (users 502mm, listings 710mm, requests 307mm, reports 342mm).
+- Evidence: `docs/tablolar.pdf` regenerated from the current schema, 17 pages, each table drawn once and whole.
+
+### Q15
+
+> varlık ilişki diyagramı bizim bildiğimiz tarzda değil onu düzelterek çiz
+
+- Change: new `tools/draw_er.py` draws Chen notation (entity rectangle, attribute oval, relationship diamond, weak entity and identifying relationship doubled, PK underlined, derived attribute dashed, cardinalities on the lines); 6 A3 landscape pages at the start of the PDF.
+- Evidence: coverage check asserts every table is drawn, every FK is a relationship and every entity has its attributes on exactly one page; layout check reports no overlaps; pages inspected as images.
