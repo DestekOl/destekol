@@ -1,4 +1,4 @@
-"""Her tabloyu örnek satırlarıyla, yazdırılabilir A4 sayfalar halinde çizer (docs/tablolar.html).
+"""E/R diyagramını (Chen) ve her tabloyu örnek satırlarıyla, yatay sayfalar halinde çizer (docs/tablolar.html).
 
 Satırlar uydurma değildir: geçici bir veritabanında gerçek API üzerinden kısa bir hikâye oynatılır, yani bütün sayaçlar, stok
 değerleri ve durumlar trigger'ların gerçekten ürettiği değerlerdir. Sunumda tabloları göstermek için kullanılır.
@@ -13,13 +13,18 @@ import re
 import tempfile
 from pathlib import Path
 
+from tools import draw_er
+
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "tablolar.html"
 # Bir tabloda en çok kaç örnek satır çizilir.
 MAX_ROWS = 4
-# Bu kadar veya daha çok sütunu olan tablolar sayfaya sığmaz: BAND sütunluk parçalara bölünüp alt alta çizilir.
+# Bu kadar veya daha çok sütunu olan tablolar geniş sayılır: daha az örnek satırla çizilir.
 WIDE_FROM = 12
-BAND = 7
+# Sayfalar yatay A4 (mm). Bir tablo sığmıyorsa bölünmez, kendi sayfası genişletilir (yükseklik aynı kalır).
+PAGE_W, PAGE_H, MARGIN_MM = 297, 210, 24
+# Sütun genişliği tahmini: harf başına piksel ve hücre iç boşluğu; 1 piksel = 0.2646 mm.
+CHAR_PX, CELL_PX, PX_MM = 6.0, 12, 0.2646
 # Geniş tablolarda örnek satır sayısı (sayfa taşmasın diye daha az).
 WIDE_ROWS = 3
 # Küçük komşu tablolar sayfada yan yana basılır.
@@ -242,94 +247,29 @@ def grid(table: Table, columns: list[str]) -> str:
     return f"<table{' class=few' if len(columns) <= 3 else ''}><thead>{'<tr>' + top + '</tr>'}</thead><tbody>{lines}</tbody></table>"
 
 
+def page_width(table: Table) -> float:
+    """Tablonun bölünmeden sığması için gereken sayfa genişliği (mm), en az yatay A4."""
+    meaning = MEANING.get(table.name, {})
+    total = 0.0
+    for column in table.columns:
+        texts = [column + "    ", table.types[column]] + [str(row[column] or "")[:16] for row in table.rows]
+        chars = max(len(t) for t in texts)
+        if column in meaning:
+            chars = max(chars, min(len(meaning[column]), 14))
+        total += chars * CHAR_PX + CELL_PX
+    return max(PAGE_W, total * PX_MM + MARGIN_MM)
+
+
 def draw(table: Table, purpose: str, note: str) -> str:
-    """Bir tabloyu başlığı, çizimi ve açıklama notuyla birlikte bölüm olarak üretir."""
-    if table.wide:
-        # Sütun sayfa genişliğine sığmıyor: altta devam edilir, anahtar sütun her parçada tekrarlanır ki satırlar izlenebilsin.
-        key, rest = table.columns[0], table.columns[1:]
-        bands = -(-len(rest) // BAND)
-        size = -(-len(rest) // bands)
-        parts = [rest[n:n + size] for n in range(0, len(rest), size)]
-        body = "".join(f'<div class="part">{table.name}: parça {n} / {len(parts)}</div>' + grid(table, [key, *part])
-                       for n, part in enumerate(parts, 1))
-    else:
-        body = grid(table, table.columns)
-    return f'<section class="tbl">{head(table, purpose)}{body}<p>{html.escape(note)}</p></section>'
-
-
-# --- ilişki haritası: tablo adı -> (x, y) konumu. Her çizgi (ana tablo, alt tablo, yol, etiket konumu, etiket) bilgisidir ---
-BOX_W, BOX_H = 170, 40
-BOXES = {
-    "addresses": (10, 20), "verification_codes": (10, 75), "user_verifications": (10, 130), "identity_applications": (10, 185),
-    "quota_uses": (10, 240), "notifications": (10, 295), "user_badges": (10, 350), "reports": (10, 405), "audit_logs": (10, 460),
-    "users": (290, 240),
-    "categories": (560, 30), "listings": (560, 240), "listing_tags": (830, 30), "tags": (1070, 30),
-    "requests": (830, 240),
-    "handovers": (1070, 140), "meetings": (1070, 240), "messages": (1070, 340), "ratings": (1070, 440),
-    "safe_points": (830, 140), "point_rules": (290, 450),
-}
-
-
-def _mid(name: str, side: str) -> tuple[int, int]:
-    """Kutunun kenar ortasının koordinatı (l: sol, r: sağ, t: üst, b: alt)."""
-    x, y = BOXES[name]
-    return {"l": (x, y + BOX_H // 2), "r": (x + BOX_W, y + BOX_H // 2), "t": (x + BOX_W // 2, y),
-            "b": (x + BOX_W // 2, y + BOX_H)}[side]
-
-
-def _edge(parent: str, ps: str, child: str, cs: str, many: str = "N", bend: int | None = None, text: str = "") -> str:
-    """İki kutu arasında dik açılı bir ilişki çizgisi ve uçlarına kardinalite (1 ve N) etiketi çizer."""
-    (x1, y1), (x2, y2) = _mid(parent, ps), _mid(child, cs)
-    if ps in "lr" and cs in "lr":
-        mx = bend if bend is not None else (x1 + x2) // 2
-        path = f"M{x1},{y1} H{mx} V{y2} H{x2}"
-    elif ps in "tb" and cs in "tb":
-        my = bend if bend is not None else (y1 + y2) // 2
-        path = f"M{x1},{y1} V{my} H{x2} V{y2}"
-    else:
-        path = f"M{x1},{y1} H{x2} V{y2}" if ps in "lr" else f"M{x1},{y1} V{y2} H{x2}"
-    d1, d2 = {"l": (-9, -5), "r": (9, -5), "t": (9, -6), "b": (9, 14)}[ps], {"l": (-9, -5), "r": (9, -5), "t": (9, -6), "b": (9, 14)}[cs]
-    if len(many) > 1 and cs == "l":
-        d2 = (-16, -5)
-    label = (f'<text x="{x1 + d1[0]}" y="{y1 + d1[1]}" class="card">1</text>'
-             f'<text x="{x2 + d2[0]}" y="{y2 + d2[1]}" class="card">{many}</text>')
-    if text:
-        label += f'<text x="{(x1 + x2) // 2}" y="{(y1 + y2) // 2 - 8}" class="verb">{text}</text>'
-    return f'<path d="{path}"/>{label}'
-
-
-def relation_map() -> str:
-    """Bütün tabloların ilişkilerini gösteren SVG haritası."""
-    satellites = ("addresses", "verification_codes", "user_verifications", "identity_applications", "quota_uses", "notifications",
-                  "user_badges", "reports", "audit_logs")
-    edges = [_edge("users", "l", name, "r", bend=230) for name in satellites]
-    # Dokuz çizgi ortak bir gövdeyi paylaşır, "1" bir kez basılır (sonraki kopyalar birebir üst üste biner ve elenir).
-    edges += [
-        _edge("users", "r", "listings", "l", text="açar"),
-        _edge("categories", "b", "listings", "t"),
-        _edge("listings", "r", "requests", "l", text="alır"),
-        _edge("tags", "l", "listing_tags", "r"),
-        _edge("requests", "r", "handovers", "l", "0..1", bend=1025),
-        _edge("requests", "r", "meetings", "l", "0..1", bend=1025),
-        _edge("requests", "r", "messages", "l", bend=1025),
-        _edge("requests", "r", "ratings", "l", "0..2", bend=1025),
-    ]
-    # Diğer kutuların etrafından dolaşan özel yollar
-    ul = BOXES["users"]
-    edges.append(f'<path d="M{ul[0] + 75},{ul[1] + BOX_H} V360 H905 V{BOXES["requests"][1] + BOX_H}"/>'
-                 f'<text x="{ul[0] + 88}" y="{ul[1] + BOX_H + 15}" class="card">1</text>'
-                 f'<text x="918" y="296" class="card">N</text><text x="635" y="352" class="verb">talep eder</text>')
-    edges.append('<path d="M680,240 V130 H770 V50 H830"/><text x="690" y="233" class="card">1</text><text x="819" y="45" class="card">N</text>')
-    edges.append('<path d="M1000,160 H1012 V205 H1155 V240"/><text x="1007" y="155" class="card">1</text><text x="1166" y="234" class="card">N</text>')
-    boxes = "".join(
-        f'<g><rect x="{x}" y="{y}" width="{BOX_W}" height="{BOX_H}" rx="4" class="{"core" if n in ("users", "listings", "requests") else ""}"/>'
-        f'<text x="{x + BOX_W // 2}" y="{y + 25}" class="name">{n}</text></g>' for n, (x, y) in BOXES.items())
-    lines = list(dict.fromkeys(re.findall(r"<(?:path|text)[^>]*(?:/>|>[^<]*</text>)", "".join(edges))))
-    return f'<svg viewBox="0 10 1250 500">{"".join(lines)}{boxes}<text x="365" y="507" class="verb">bağımsız: teslim tetikleyicisi okur</text></svg>'
+    """Bir tabloyu başlığı, çizimi ve açıklama notuyla birlikte bölüm olarak üretir. Tablo hiçbir zaman parçalanmaz."""
+    width = page_width(table)
+    page = f' style="page: w_{table.name}"' if width > PAGE_W else ""
+    section = f'<section class="tbl"{page}>{head(table, purpose)}{grid(table, table.columns)}<p>{html.escape(note)}</p></section>'
+    return section, (table.name, width) if page else None
 
 
 STYLE = """
-@page { size: A4 landscape; margin: 11mm 12mm }
+@page { size: A4 landscape; margin: 11mm 12mm } @page er { size: A3 landscape; margin: 10mm 12mm }
 * { box-sizing: border-box } body { font: 10px/1.35 'Segoe UI', Arial, sans-serif; color: #111; margin: 0 }
 h1 { font-size: 22px; margin: 0 0 2px } h2 { font-size: 15px; margin: 0 0 8px; padding: 0 0 4px; border-bottom: 2px solid #111; break-after: avoid }
 .group:first-of-type { break-before: page } .pair { display: flex; gap: 8mm; align-items: flex-start; break-inside: avoid } .pair .tbl { flex: 1 } .tbl table.few { width: auto; min-width: 55% } .pair .tbl table.few { width: 100% } .lead { font-size: 11.5px; margin: 0 0 8px; max-width: 235mm }
@@ -340,9 +280,8 @@ table { border-collapse: collapse; width: 100% } th, td { border: 1px solid #777
 td { font-family: Consolas, monospace; font-size: 9.6px } thead th { background: #e6e6e6; font-weight: 700; white-space: nowrap }
 th small { display: block; font-weight: 400; font-size: 8px; color: #333 } .null { color: #888; font-style: italic }
 .k { font-size: 7.5px; padding: 0 3px; margin-right: 3px; border: 1px solid #111; border-radius: 2px } .pk { background: #111; color: #fff } .fk { background: #fff } .uk { background: #ccc }
-th em { display: block; font: italic 400 8.5px 'Segoe UI'; white-space: normal; color: #222 } .part { font-size: 9px; color: #444; margin: 6px 0 2px }
-svg { width: 100%; height: auto; display: block } svg path { fill: none; stroke: #333; stroke-width: 1.3 } svg rect { fill: #fff; stroke: #111; stroke-width: 1.4 } svg rect.core { fill: #dcdcdc; stroke-width: 2.4 }
-svg .name { font: 700 13.5px Consolas, monospace; text-anchor: middle } svg .card { font: 700 12px 'Segoe UI'; text-anchor: middle } svg .verb { font: italic 12px 'Segoe UI'; text-anchor: middle }
+th em { display: block; font: italic 400 8.5px 'Segoe UI'; white-space: normal; color: #222 }
+.erpage { page: er; break-after: page } .erpage h2 { font-size: 17px } .erpage .lead { max-width: none }
 .legend { font-size: 10.5px; margin: 6px 0 0 } ol { margin: 6px 0 0; padding-left: 18px; font-size: 11px; columns: 2; column-gap: 24px }
 """
 
@@ -358,17 +297,24 @@ STORY = (
 
 
 def render(conn) -> str:
-    """Bütün sayfanın HTML'ini üretir: başlık, ilişki haritası, hikâye ve gruplar halinde tablolar."""
+    """Bütün belgenin HTML'ini üretir: E/R sayfaları, hikâye ve gruplar halinde tablolar."""
+    pages, problems = draw_er.diagrams(conn)
+    assert not problems, "\n".join(problems)
     story = "".join(f"<li>{html.escape(line)}</li>" for line in STORY)
-    parts = [f'<h1>Destekol veritabanı: 21 tablo, örnek değerlerle</h1>'
-             '<p class="lead">Kayıtlar uygulama gerçekten çalıştırılarak oluştu; kişiler hayalîdir, numaralar tablolar arasında birbirini tutar. Saatler UTC.</p>'
-             + relation_map() +
-             '<p class="legend"><b class="k pk">PK</b> birincil anahtar &nbsp; <b class="k fk">FK</b> yabancı anahtar &nbsp; '
-             '<b class="k uk">UK</b> benzersiz &nbsp; <b>1 / N</b> ilişki sayısı &nbsp; <span class="null">NULL</span> boş değer. '
-             'Şemada yalnız ana ilişkiler var; tüm FK\'ler tablo başlıklarında.</p>'
-             f"<h2 style='margin-top:9px'>Örnek hikâye</h2><ol>{story}</ol>"]
+    parts = []
+    for number, (page, svg) in enumerate(pages, 1):
+        top = ('<h1>Destekol veritabanı: 21 tablo, örnek değerlerle</h1>' if number == 1 else "")
+        parts.append(f'<div class="erpage">{top}<h2>E/R diyagramı {number} / {len(pages)}: {html.escape(page.title)}</h2>'
+                     f'<p class="lead">{html.escape(page.lead)}</p>{svg}<p class="legend">{draw_er.LEGEND}</p></div>')
+    parts.append('<p class="lead">Kayıtlar uygulama gerçekten çalıştırılarak oluştu; kişiler hayalîdir, numaralar tablolar '
+                 'arasında birbirini tutar. Saatler UTC. <b class="k pk">PK</b> birincil anahtar &nbsp; <b class="k fk">FK</b> '
+                 'yabancı anahtar &nbsp; <b class="k uk">UK</b> benzersiz &nbsp; <span class="null">NULL</span> boş değer.</p>'
+                 f"<h2>Örnek hikâye</h2><ol>{story}</ol>")
+    wide_pages = []
     for title, tables in GROUPS:
-        pieces = [draw(Table(conn, name, where), purpose, note) for name, purpose, note, where in tables]
+        drawn = [draw(Table(conn, name, where), purpose, note) for name, purpose, note, where in tables]
+        pieces = [section for section, _ in drawn]
+        wide_pages += [size for _, size in drawn if size]
         names = [name for name, *_ in tables]
         for left, right in PAIRS:
             if left in names:
@@ -376,11 +322,10 @@ def render(conn) -> str:
                 assert names[at + 1] == right
                 pieces[at:at + 2] = [f'<div class="pair">{pieces[at]}{pieces[at + 1]}</div>']
                 names[at:at + 2] = [left]
-        # Grup başlığı ilk tabloyla aynı sayfada kalsın.
-        pieces[0] = f'<div style="break-inside: avoid"><h2>{title}</h2>{pieces[0]}</div>'
-        drawn = "".join(pieces)
-        parts.append(f'<div class="group">{drawn}</div>')
-    return f'<!doctype html><html lang="tr"><meta charset="utf-8"><title>Destekol tabloları</title><style>{STYLE}</style><body>{"".join(parts)}</body></html>'
+        parts.append(f'<div class="group"><h2>{title}</h2>{"".join(pieces)}</div>')
+    pages_css = "".join(f"@page w_{name} {{ size: {width:.0f}mm {PAGE_H}mm; margin: 11mm 12mm }}" for name, width in wide_pages)
+    return (f'<!doctype html><html lang="tr"><meta charset="utf-8"><title>Destekol tabloları</title>'
+            f'<style>{STYLE}{draw_er.STYLE}{pages_css}</style><body>{"".join(parts)}</body></html>')
 
 
 def main() -> None:
@@ -393,7 +338,7 @@ def main() -> None:
         conn = connect(Path(folder) / "draw.db")
         every = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} - {"schema_migrations"}
         drawn = {name for _, tables in GROUPS for name, *_ in tables}
-        assert every == drawn == set(BOXES), every ^ drawn
+        assert every == drawn, every ^ drawn
         for check in ("v_stock_drift", "v_counter_drift"):
             assert not conn.execute(f"SELECT * FROM {check}").fetchall()
         OUTPUT.write_text(render(conn), encoding="utf-8", newline="\n")
