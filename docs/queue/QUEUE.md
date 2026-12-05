@@ -31,6 +31,7 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 | [Q25](#q25) | Local-only maintenance panel (roles, update, backups) | done (server run pending) | 2026-12-05 |
 | [Q26](#q26) | Diagnostics and error reporting on the server | done (awaits deploy to produce Q22 evidence) | 2026-12-05 |
 | [Q27](#q27) | Ship the built web app in the repository | verified | 2026-12-06 |
+| [Q28](#q28) | Navigation icon micro-animations | done | 2026-12-06 |
 
 ## Items
 
@@ -261,3 +262,13 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 - Decision (user): the built web app is committed so the server gets it with `git pull` (no Flutter on the server). Built into a committed `web_dist/`, API serves it by default, updater stops building web (WEB_BUILD=never default).
 - Change: `web_dist/` (33 MB, built by new `app/tool/build_web.ps1`) committed; `settings.web_dir` default and updater `WEB_DIR` now `web_dist`, `WEB_BUILD` default `never`; `deploy/linux/README.md` web section rewritten (build, commit, push; server gets it on the next update).
 - Evidence: API with default settings serves `/` 200, `/main.dart.js` 200, `/api/v1/health` 200 from web_dist; `python -m pytest -q` 194 passed.
+
+### Q28
+
+> bazen tıklama veya sayfa açılışında pusula imleci dönüp yerine gelsin , ilanlarım kutusunun kapağı zıplayıp insin , bildirim çanı bildirim varsa sallansın
+
+- Feature: navigation (sidebar/rail/bottom bar) icon animations: Keşfet compass needle spins and settles back on tap / page open; İlanlarım box lid hops up and lands on tap / page open; Bildirimler bell shakes when there are unread notifications (on arrival of new ones and occasionally, not constantly). Respect reduced motion (MediaQuery.disableAnimations).
+
+- Change: new `app/lib/widgets/nav_icons.dart` (`CompassIcon`: static ring + spinning needle, `BoxIcon`: body + hopping/tilting lid, both custom-painted to match the Material explore/inventory_2 glyphs at rest; `BellIcon`: damped swing around the top pivot on the real glyph, on unread increase and every 25 s while unread > 0, timer cancelled at 0); wired into sidebar, rail and bottom bar in `app_shell.dart` (tap counter + page-open trigger) and the phone `InboxButton`; durations/angles/interval in `AppConfig.nav*`; nothing plays when `MediaQuery.disableAnimations`; each plays once per trigger. Compass does 1 full turn with elastic settle (a half-turn count would not return to rest). `web_dist/` rebuilt.
+- Evidence: `flutter analyze` no issues; `flutter test test/app_test.dart test/quantity_field_test.dart test/error_reporter_test.dart test/nav_icons_test.dart` all pass (new tests: same size at rest, tap/open starts and settles, bell idle at 0 and swings at >0 and on increase, reduced motion). Headless Playwright on the rebuilt bundle (temp demo DB, removed): `docs/queue/evidence/2026-12-06/desktop_compass_tap.png`, `desktop_box_tap.png`, `desktop_bell_login.png`, `desktop_full.png`, `mobile_box_tap.png`, `mobile_compass_tap.png` (rest frame first, then mid-animation frames).
+- Not verified: feel on a real phone; compass needle is a small shape so the spin is subtle at 24 px (headless screenshots are slow, mid-spin frames are coarse).

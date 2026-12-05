@@ -17,6 +17,22 @@ abstract final class AppConfig {
   static const chatInterval = Duration(seconds: 5);
   static const searchDelay = Duration(milliseconds: 350);
 
+  /// Gezinme simgelerinin ara sıra oynayan küçük hareketleri (bkz. widgets/nav_icons.dart).
+  /// Pusula ibresi: süre ve ibrenin attığı tam tur sayısı (tam sayı olmalı ki ibre yerine dönsün).
+  static const navCompassDuration = Duration(milliseconds: 1200);
+  static const navCompassTurns = 1;
+
+  /// Kutu kapağı: zıplama süresi, kapağın çıkış yüksekliği (simge boyunun oranı) ve eğilme açısı (radyan).
+  static const navBoxDuration = Duration(milliseconds: 750);
+  static const navBoxHop = 0.16;
+  static const navBoxTilt = 0.16;
+
+  /// Bildirim çanı: sallanma süresi, en geniş açı (radyan), tam salınım sayısı ve okunmamış varken tekrar aralığı.
+  static const navBellDuration = Duration(milliseconds: 800);
+  static const navBellAngle = 0.4;
+  static const navBellSwings = 3;
+  static const navBellInterval = Duration(seconds: 25);
+
   static const pageSize = 30;
   static const photoMaxWidth = 1600.0;
   static const photoQuality = 82;
