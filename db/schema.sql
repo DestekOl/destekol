@@ -47,7 +47,7 @@ CREATE TABLE users (
     -- KVKK aydınlatma metninin kabul edildiği an. Kayıt için zorunludur, yasal kanıt olarak saklanır.
     kvkk_accepted_at      TEXT NOT NULL,
     -- Kaydın oluşturulduğu an (UTC, sabit genişlikli metin).
-    created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), avatar_path TEXT,
 
     -- Tablo düzeyinde kural: kurumsal hesabın kurum adı olmak zorunda, bireysel hesabın ise olmamak zorunda.
     -- İki taraf da doğru/yanlış ifadesi olduğu için eşitlik her iki yanlışı birden yakalar.
@@ -159,7 +159,7 @@ CREATE TABLE categories (
     active      INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
     -- Listede görünme sırası. Küçük olan önce gelir.
     sort_order  INTEGER NOT NULL DEFAULT 100
-) STRICT;
+, uses_condition INTEGER NOT NULL DEFAULT 1 CHECK (uses_condition IN (0, 1))) STRICT;
 
 CREATE TABLE listings (
     id                 INTEGER PRIMARY KEY,
@@ -209,7 +209,8 @@ CREATE TABLE listings (
     expires_at         TEXT NOT NULL,
     created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-) STRICT;
+, unlimited INTEGER NOT NULL DEFAULT 0
+    CHECK (unlimited IN (0, 1) AND (unlimited = 0 OR kind = 'OFFER'))) STRICT;
 
 CREATE TABLE tags (
     id    INTEGER PRIMARY KEY,
@@ -499,25 +500,6 @@ LEFT JOIN user_verifications p ON p.user_id = u.id AND p.channel = 'phone'
 LEFT JOIN user_verifications s ON s.user_id = u.id AND s.channel = 'edu'
 LEFT JOIN identity_applications i ON i.id = (SELECT max(id) FROM identity_applications WHERE user_id = u.id);
 
-CREATE VIEW v_listings AS
--- v_listings: ilan satırı artı kategori adı ve sahibin herkese açık özet bilgisi.
--- İlan akışı, ilan ayrıntısı ve yönetici listeleri tek JOIN yazmadan bu görünümden okur. Sahibin yalnız
--- herkese açık alanları (ad, doğrulama durumu, puan) çekilir, e-posta ve telefon gibi özel alanlar yoktur.
-SELECT l.*,
-       c.code              AS category_code,
-       c.name              AS category_name,
-       c.perishable        AS perishable,
-       u.account_type      AS owner_account_type,
-       u.organization_name AS owner_organization_name,
-       u.first_name        AS owner_first_name,
-       u.last_name         AS owner_last_name,
-       u.identity_status   AS owner_identity_status,
-       u.edu_verified_at   AS owner_edu_verified_at,
-       u.points            AS owner_points
-FROM listings l
-JOIN categories c ON c.id = l.category_id
-JOIN v_users u ON u.id = l.owner_id;
-
 CREATE VIEW v_user_ratings AS
 -- v_user_ratings: kişi başına puan ortalaması (iki ondalık) ve değerlendirme sayısı. Profil sayfası ve "Güvenilir"
 -- rozeti kullanır.
@@ -541,15 +523,38 @@ FROM (SELECT u.id AS user_id, u.given_count, u.received_count,
       FROM users u)
 WHERE given_count <> real_given OR received_count <> real_received;
 
+CREATE VIEW v_listings AS
+-- v_listings: ilan satırı artı kategori adı ve sahibin herkese açık özet bilgisi.
+-- İlan akışı, ilan ayrıntısı ve yönetici listeleri tek JOIN yazmadan bu görünümden okur. Sahibin yalnız
+-- herkese açık alanları (ad, doğrulama durumu, puan, profil resmi) çekilir, e-posta ve telefon gibi özel alanlar yoktur.
+SELECT l.*,
+       c.code              AS category_code,
+       c.name              AS category_name,
+       c.perishable        AS perishable,
+       c.uses_condition    AS uses_condition,
+       u.account_type      AS owner_account_type,
+       u.organization_name AS owner_organization_name,
+       u.first_name        AS owner_first_name,
+       u.last_name         AS owner_last_name,
+       u.identity_status   AS owner_identity_status,
+       u.edu_verified_at   AS owner_edu_verified_at,
+       u.points            AS owner_points,
+       u.avatar_path       AS owner_avatar_path
+FROM listings l
+JOIN categories c ON c.id = l.category_id
+JOIN v_users u ON u.id = l.owner_id;
+
 CREATE VIEW v_stock_drift AS
 -- v_stock_drift: ilan stoğunun talep kayıtlarıyla uyuşmadığı ilanlar. Her zaman BOŞ olmalıdır.
 -- Kural: kalan adet = ilk adet eksi onaylı veya teslim edilmiş taleplerin toplamı. Örnek: 5 adetlik ilanda Ayşe 3 adet,
 -- Mehmet 1 adet onaylandıysa kalan 1 olmalıdır. Başka bir değer stoğun trigger dışında değiştirildiğini gösterir.
+-- Sınırsız ilanlar (unlimited = 1) stok tutmaz, kuralın dışındadır.
 SELECT *
 FROM (SELECT l.id AS listing_id, l.total_quantity, l.remaining_quantity,
              (SELECT coalesce(sum(r.quantity), 0) FROM requests r
               WHERE r.listing_id = l.id AND r.status IN ('APPROVED', 'DELIVERED')) AS reserved
-      FROM listings l)
+      FROM listings l
+      WHERE l.unlimited = 0)
 WHERE remaining_quantity <> total_quantity - reserved;
 
 CREATE TRIGGER trg_requests_insert_guard
@@ -619,24 +624,6 @@ WHEN OLD.status = 'APPROVED' AND NEW.status = 'DELIVERED'
 BEGIN
     SELECT RAISE(ABORT, 'destekol:handover.code_required')
     WHERE NOT EXISTS (SELECT 1 FROM handovers WHERE request_id = NEW.id AND used_at IS NOT NULL);
-END;
-
-CREATE TRIGGER trg_stock_reserve
-AFTER UPDATE OF status ON requests
-WHEN OLD.status = 'PENDING' AND NEW.status = 'APPROVED'
--- Talep onaylanınca istenen adet ilanın kalan stoğundan düşer (rezerve edilir). Örnek: 5 adetlik ilanda Ayşe 3 adetlik
--- talebi onaylarsa kalan 2 olur. Stok yalnız bu trigger ile azalır, uygulama kodu kalan adedi elle değiştirmez.
-BEGIN
-    UPDATE listings SET remaining_quantity = remaining_quantity - NEW.quantity WHERE id = NEW.listing_id;
-END;
-
-CREATE TRIGGER trg_stock_release
-AFTER UPDATE OF status ON requests
-WHEN OLD.status = 'APPROVED' AND NEW.status = 'CANCELLED'
--- Onaylanmış talep iptal edilirse ayrılan adet ilana geri döner. Örnek: Ayşe 3 montun 1'ini Mehmet'e onaylar, Mehmet
--- gelmez ve iptal edilir: kalan 2'den yine 3'e çıkar. Bekleyen (henüz stok ayırmamış) talebin iptali stoğa dokunmaz.
-BEGIN
-    UPDATE listings SET remaining_quantity = remaining_quantity + OLD.quantity WHERE id = OLD.listing_id;
 END;
 
 CREATE TRIGGER trg_listing_exhausted
@@ -785,4 +772,26 @@ CREATE TRIGGER trg_audit_no_delete BEFORE DELETE ON audit_logs
 -- Denetim kaydı silinemez. İz bırakmadan işlem yapmanın yolu kapatılır.
 BEGIN
     SELECT RAISE(ABORT, 'destekol:audit.append_only');
+END;
+
+CREATE TRIGGER trg_stock_reserve
+AFTER UPDATE OF status ON requests
+WHEN OLD.status = 'PENDING' AND NEW.status = 'APPROVED'
+ AND NOT (SELECT unlimited FROM listings WHERE id = NEW.listing_id)
+-- Talep onaylanınca istenen adet ilanın kalan stoğundan düşer (rezerve edilir). Örnek: 5 adetlik ilanda Ayşe 3 adetlik
+-- talebi onaylarsa kalan 2 olur. Stok yalnız bu trigger ile azalır, uygulama kodu kalan adedi elle değiştirmez.
+-- Sınırsız ilanda stok düşmez: kalan adet hep 100'dür.
+BEGIN
+    UPDATE listings SET remaining_quantity = remaining_quantity - NEW.quantity WHERE id = NEW.listing_id;
+END;
+
+CREATE TRIGGER trg_stock_release
+AFTER UPDATE OF status ON requests
+WHEN OLD.status = 'APPROVED' AND NEW.status = 'CANCELLED'
+ AND NOT (SELECT unlimited FROM listings WHERE id = OLD.listing_id)
+-- Onaylanmış talep iptal edilirse ayrılan adet ilana geri döner. Örnek: Ayşe 3 montun 1'ini Mehmet'e onaylar, Mehmet
+-- gelmez ve iptal edilir: kalan 2'den yine 3'e çıkar. Bekleyen (henüz stok ayırmamış) talebin iptali stoğa dokunmaz.
+-- Sınırsız ilanda stok düşmediği için geri eklenecek bir şey de yoktur.
+BEGIN
+    UPDATE listings SET remaining_quantity = remaining_quantity + OLD.quantity WHERE id = OLD.listing_id;
 END;

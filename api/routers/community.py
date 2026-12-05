@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from api.routers.deps import CtxDep, UserDep
+from api.routers.deps import CtxDep, UserDep, ViewerDep
 from api.schemas.trust import NotificationOut, ProfileOut, ReportCreated, ReportIn, UnreadOut
 from api.services import notifications, trust
 
@@ -14,9 +14,10 @@ router = APIRouter()
 
 
 @router.get("/users/{user_id}/profile", response_model=ProfileOut, tags=["trust"])
-def profile(user_id: int, ctx: CtxDep):
-    """Herkese açık profil: puan özeti, bağış sayıları, rozetler ve son yorumlar. Giriş gerekmez."""
-    return trust.profile(ctx, user_id)
+def profile(user_id: int, ctx: CtxDep, viewer: ViewerDep):
+    """Herkese açık profil: puan özeti, bağış sayıları, rozetler ve son yorumlar. Giriş gerekmez; anahtar varsa
+    yönetici kendi profilini de görebilir."""
+    return trust.profile(ctx, user_id, viewer)
 
 
 @router.post("/reports", response_model=ReportCreated, status_code=201, tags=["trust"])

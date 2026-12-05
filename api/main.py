@@ -21,16 +21,17 @@ from api.config.settings import Settings, load_settings
 from api.core.context import Ctx, Services
 from api.core.database import connect
 from api.core.errors import install_error_handlers
+from api.core.logs import BodyLimitMiddleware, RequestLogMiddleware, setup_logging
 from api.core.outbox import build_mailer, build_sms
 from api.core.ratelimit import FailureLimiter
-from api.routers import accounts, admin, community, listings, requests, system
+from api.routers import accounts, admin, community, diagnostics, listings, requests, system
 from api.services import moderation
 from db.migrate import migrate
 
 logger = logging.getLogger("destekol")
 # Bütün uç noktalar sürüm önekinin altındadır: ileride uyumsuz bir değişiklik /api/v2 olarak yan yana yaşayabilir.
 API_PREFIX = "/api/v1"
-ROUTERS = (system.router, accounts.router, listings.router, requests.router, community.router, admin.router)
+ROUTERS = (system.router, accounts.router, listings.router, requests.router, community.router, admin.router, diagnostics.router)
 
 
 class WebFiles(StaticFiles):
@@ -50,6 +51,18 @@ class WebFiles(StaticFiles):
         return response
 
 
+class UploadFiles(StaticFiles):
+    """Yüklenen fotoğraflar. Başlıklar isteği yapan siteye (Origin) bağlı değildir: Cloudflare önbelleğe aldığı kopyayı
+    Origin'e bakmadan herkese verir, Origin'siz istekle önbelleğe girmiş kopyada CORS başlığı olmazsa fetch ile resim
+    çeken web istemcisi (Flutter CanvasKit) onu okuyamaz. Fotoğraflar zaten herkese açıktır, çerez veya oturum taşımaz."""
+
+    async def get_response(self, path, scope):
+        """Dosyayı her kaynaktan okunabilir (CORS ve CORP) başlıklarla döndürür."""
+        response = await super().get_response(path, scope)
+        response.headers.update({"Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin"})
+        return response
+
+
 def build_services(settings: Settings) -> Services:
     """Süreç boyunca tek kez kurulan ortak servisleri (mail, SMS, hız sınırlayıcılar) hazırlar."""
     return Services(
@@ -58,6 +71,7 @@ def build_services(settings: Settings) -> Services:
         sms=build_sms(settings),
         login_limiter=FailureLimiter(settings.login_max_failures, settings.login_window_seconds),
         handover_limiter=FailureLimiter(settings.handover_max_failures, settings.handover_window_seconds),
+        client_error_limiter=FailureLimiter(settings.client_error_max_per_window, settings.client_error_window_seconds),
     )
 
 
@@ -86,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Her açılışta bekleyen göçler uygulanır: veritabanı hiçbir zaman kodun beklediğinden eski şemada kalmaz.
     migrate(settings.database_path)
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    setup_logging(settings.logs_dir)
     services = build_services(settings)
 
     # Uygulama açılırken bakım döngüsünü başlatır, kapanırken iptal eder.
@@ -112,10 +127,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"],
                            allow_headers=["*"])
+    # Rapor uç noktasının gövdesi sınırlıdır (girişsiz açık); günlük ara katmanı en dışta durur, reddedilenleri de yazar.
+    app.add_middleware(BodyLimitMiddleware, path=f"{API_PREFIX}/client-errors", max_bytes=settings.client_error_max_bytes)
+    app.add_middleware(RequestLogMiddleware)
     for router in ROUTERS:
         app.include_router(router, prefix=API_PREFIX)
     # Yüklenen fotoğraflar doğrudan dosya olarak sunulur.
-    app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+    app.mount("/uploads", UploadFiles(directory=settings.upload_dir), name="uploads")
     # En sona bağlanır: "/" altındaki diğer bütün yollar (API, fotoğraflar) önce denenir.
     if (settings.web_dir / "index.html").exists():
         app.mount("/", WebFiles(directory=settings.web_dir, html=True), name="web")

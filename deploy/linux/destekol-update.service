@@ -1,0 +1,13 @@
+# Guncelleme hattini bir kez calistirir (tools/updater.py apply). Zamanlayici: destekol-update.timer.
+# Elle: sudo systemctl start destekol-update.service   Gunluk: journalctl -u destekol-update.service
+[Unit]
+Description=Destekol self-update from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@RUN_AS@
+WorkingDirectory=@APP_DIR@
+ExecStart=@APP_DIR@/.venv/bin/python -m tools.updater apply --trigger timer
+TimeoutStartSec=45min

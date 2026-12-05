@@ -62,7 +62,7 @@ def listing_state(conn, listing):
 def test_migrations_run_once_and_detect_edits(tmp_path, monkeypatch):
     """Göçler bir kez uygulanır, ikinci çalıştırma bir şey yapmaz. Uygulanmış göçün dosyası değişirse (sağlama toplamı) hata verir."""
     path = tmp_path / "a.db"
-    assert len(m.migrate(path)) == 8
+    assert len(m.migrate(path)) == 11
     assert m.migrate(path) == []
     conn = m.open_connection(path)
     conn.execute("UPDATE schema_migrations SET checksum = 'x' WHERE version = '0001_users'")
@@ -327,3 +327,98 @@ def test_identity_history_is_kept_and_number_is_reusable_after_rejection(conn):
     assert [r[0] for r in conn.execute("SELECT status FROM identity_applications ORDER BY id")] == ["REJECTED", "APPROVED"]
     rows = {r["id"]: r["identity_status"] for r in conn.execute("SELECT id, identity_status FROM v_users")}
     assert rows == {1: "APPROVED", 2: "NONE", 3: "NONE"}
+
+
+def test_condition_flag_migration_keeps_existing_data(tmp_path, monkeypatch):
+    """0009 canlı veritabanına uygulanır: eski kategori ve ilan satırları korunur, yemek durum kullanmaz, diğerleri kullanır."""
+    old = tmp_path / "migrations_0001_0008"
+    old.mkdir()
+    for path in sorted(m.MIGRATIONS_DIR.glob("*.sql")):
+        if path.stem < "0009":
+            (old / path.name).write_bytes(path.read_bytes())
+    live, latest = m.MIGRATIONS_DIR, tmp_path / "live.db"
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", old)
+    assert len(m.migrate(latest)) == 8
+    conn = m.open_connection(latest)
+    conn.execute("INSERT INTO users (id, first_name, last_name, email, password_hash, kvkk_accepted_at)"
+                 " VALUES (1, 'A', 'B', 'a@example.com', 'x', ?)", (PAST,))
+    conn.execute("INSERT INTO listings (owner_id, kind, category_id, title, condition, remaining_quantity, city, district,"
+                 " latitude, longitude, expires_at) VALUES (1, 'OFFER', (SELECT id FROM categories WHERE code = 'BOOK'),"
+                 " 'Eski ilan', 'GOOD', 1, 'Ankara', 'Cankaya', 39.9, 32.8, ?)", (FUTURE,))
+    conn.close()
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
+    assert m.migrate(latest) == ["0009_category_condition", "0010_user_avatar", "0011_unlimited_quantity"]
+    conn = m.open_connection(latest)
+    assert conn.execute("SELECT title, condition FROM v_listings").fetchall()[0][:] == ("Eski ilan", "GOOD")
+    flags = dict(conn.execute("SELECT code, uses_condition FROM categories").fetchall())
+    assert flags["FOOD"] == 0 and flags["BOOK"] == 1 and flags["TEXTILE"] == 1
+    conn.close()
+
+
+def test_avatar_migration_keeps_existing_data_and_exposes_the_column(tmp_path, monkeypatch):
+    """0010 canlı veritabanına uygulanır: eski kullanıcı ve ilan korunur, avatar_path NULL gelir, v_users ve v_listings yeni alanı açar."""
+    old = tmp_path / "migrations_0001_0009"
+    old.mkdir()
+    for path in sorted(m.MIGRATIONS_DIR.glob("*.sql")):
+        if path.stem < "0010":
+            (old / path.name).write_bytes(path.read_bytes())
+    live, latest = m.MIGRATIONS_DIR, tmp_path / "live.db"
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", old)
+    assert len(m.migrate(latest)) == 9
+    conn = m.open_connection(latest)
+    conn.execute("INSERT INTO users (id, first_name, last_name, email, password_hash, kvkk_accepted_at)"
+                 " VALUES (1, 'A', 'B', 'a@example.com', 'x', ?)", (PAST,))
+    conn.execute("INSERT INTO listings (owner_id, kind, category_id, title, condition, remaining_quantity, city, district,"
+                 " latitude, longitude, expires_at) VALUES (1, 'OFFER', (SELECT id FROM categories WHERE code = 'BOOK'),"
+                 " 'Eski ilan', 'GOOD', 1, 'Ankara', 'Cankaya', 39.9, 32.8, ?)", (FUTURE,))
+    conn.close()
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
+    assert m.migrate(latest) == ["0010_user_avatar", "0011_unlimited_quantity"]
+    conn = m.open_connection(latest)
+    assert conn.execute("SELECT first_name, avatar_path FROM v_users").fetchall()[0][:] == ("A", None)
+    row = conn.execute("SELECT title, condition, uses_condition, owner_avatar_path FROM v_listings").fetchall()[0]
+    assert row[:] == ("Eski ilan", "GOOD", 1, None)
+    conn.execute("UPDATE users SET avatar_path = 'avatars/1-x.png' WHERE id = 1")
+    assert conn.execute("SELECT owner_avatar_path FROM v_listings").fetchone()[0] == "avatars/1-x.png"
+    conn.close()
+
+
+def test_unlimited_migration_keeps_existing_data_and_stops_stock_changes(tmp_path, monkeypatch):
+    """0011 canlı veritabanına uygulanır: eski ilan sınırlı kalır, sınırsız ilanda onay ve iptal stoğu değiştirmez, ihtiyaç ilanı sınırsız olamaz."""
+    old = tmp_path / "migrations_0001_0010"
+    old.mkdir()
+    for path in sorted(m.MIGRATIONS_DIR.glob("*.sql")):
+        if path.stem < "0011":
+            (old / path.name).write_bytes(path.read_bytes())
+    live, latest = m.MIGRATIONS_DIR, tmp_path / "live.db"
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", old)
+    assert len(m.migrate(latest)) == 10
+    conn = m.open_connection(latest)
+    for n in (1, 2):
+        conn.execute("INSERT INTO users (id, first_name, last_name, email, password_hash, kvkk_accepted_at)"
+                     " VALUES (?, 'A', 'B', ?, 'x', ?)", (n, f"u{n}@example.com", PAST))
+    conn.execute("INSERT INTO listings (owner_id, kind, category_id, title, total_quantity, remaining_quantity, city,"
+                 " district, latitude, longitude, expires_at, review_status) VALUES (1, 'OFFER',"
+                 " (SELECT id FROM categories WHERE code = 'BOOK'), 'Eski ilan', 5, 5, 'Ankara', 'Cankaya', 39.9, 32.8, ?,"
+                 " 'APPROVED')", (FUTURE,))
+    conn.close()
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
+    assert m.migrate(latest) == ["0011_unlimited_quantity"]
+    conn = m.open_connection(latest)
+    assert conn.execute("SELECT title, total_quantity, unlimited FROM v_listings").fetchall()[0][:] == ("Eski ilan", 5, 0)
+    conn.execute("INSERT INTO listings (owner_id, kind, category_id, title, total_quantity, remaining_quantity, unlimited,"
+                 " city, district, latitude, longitude, expires_at, review_status) VALUES (1, 'OFFER',"
+                 " (SELECT id FROM categories WHERE code = 'BOOK'), 'Sinirsiz', 100, 100, 1, 'Ankara', 'Cankaya', 39.9,"
+                 " 32.8, ?, 'APPROVED')", (FUTURE,))
+    conn.execute("INSERT INTO requests (listing_id, requester_id, quantity) VALUES (2, 2, 40)")
+    conn.execute("UPDATE requests SET status = 'APPROVED' WHERE id = 1")
+    assert conn.execute("SELECT remaining_quantity, status FROM listings WHERE id = 2").fetchone()[:] == (100, "ACTIVE")
+    conn.execute("UPDATE requests SET status = 'CANCELLED' WHERE id = 1")
+    assert conn.execute("SELECT remaining_quantity FROM listings WHERE id = 2").fetchone()[0] == 100
+    assert conn.execute("SELECT * FROM v_stock_drift").fetchall() == []
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO listings (owner_id, kind, category_id, title, total_quantity, remaining_quantity,"
+                     " unlimited, city, district, latitude, longitude, expires_at) VALUES (1, 'NEED',"
+                     " (SELECT id FROM categories WHERE code = 'BOOK'), 'Ihtiyac', 1, 1, 1, 'A', 'B', 39.9, 32.8, ?)",
+                     (FUTURE,))
+    conn.close()

@@ -246,19 +246,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 onSelected: (on) => _apply(_filter.copy(category: () => on ? c.code : null)),
               ),
             ),
-          // Projenin sonraki adımları (Burs, Fidan): görünür ama seçilemez.
-          for (final u in meta.upcoming.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Tooltip(
-                message: u.text,
-                child: FilterChip(
-                  avatar: Icon(iconFor(u.icon), size: 18, color: context.tones.muted),
-                  label: Text('${u.label} · ${S.about}'),
-                  onSelected: null,
-                ),
-              ),
-            ),
         ],
       ),
     );

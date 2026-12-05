@@ -138,15 +138,19 @@ def create(ctx: Ctx, user: dict, data: ListingIn) -> ListingOut:
     category = categories.active_by_code(ctx, data.category)
     if category["perishable"] and data.kind == "OFFER" and not data.hygiene_confirmed:
         raise AppError("listing.hygiene_required", 422)
+    if data.unlimited and data.kind != "OFFER":
+        raise AppError("listing.unlimited_offer_only", 422)
     address = addresses.own(ctx, user, data.address_id)
+    # Sınırsız ilanda adet kolonları 100 sabittir (0011): talep başına üst sınır, stok hiç düşmez.
+    quantity = 100 if data.unlimited else data.quantity
     with transaction(ctx.conn):
         limit = ctx.settings.max_open_listings
         if len(repo.open_ids(ctx.conn, user["id"])) >= limit:
             raise AppError("listing.too_many_open", 409, limit=limit)
         listing_id = repo.create(
             ctx.conn, owner_id=user["id"], kind=data.kind, category_id=category["id"], title=squeeze(data.title),
-            description=data.description.strip(), condition=None if category["perishable"] else data.condition,
-            total_quantity=data.quantity, remaining_quantity=data.quantity, hygiene_confirmed=data.hygiene_confirmed,
+            description=data.description.strip(), condition=data.condition if category["uses_condition"] else None,
+            total_quantity=quantity, remaining_quantity=quantity, unlimited=int(data.unlimited), hygiene_confirmed=data.hygiene_confirmed,
             # Konum adresten kopyalanır: adres sonradan değişse de mevcut ilan yerinden oynamaz.
             address_id=address["id"], **{k: address[k] for k in ("city", "district", "latitude", "longitude")},
             expires_at=_expiry(ctx, category["perishable"], data.expires_at), **review_state(ctx))
@@ -163,8 +167,12 @@ def update(ctx: Ctx, user: dict, listing_id: int, data: ListingUpdate) -> Listin
     values = {k: v for k, v in data.model_dump(exclude={"quantity", "tags"}).items() if v is not None}
     with transaction(ctx.conn):
         listing = own_editable(ctx, user, listing_id)
+        # Durum kullanmayan kategoride gönderilen durum yok sayılır (oluşturmadaki kuralla aynı).
+        if not listing["uses_condition"]:
+            values.pop("condition", None)
         content_changed = bool(values) or data.tags is not None
-        if data.quantity is not None:
+        # Sınırsız ilanda adet değiştirilemez, gönderilen adet yok sayılır.
+        if data.quantity is not None and not listing["unlimited"]:
             reserved = listing["total_quantity"] - listing["remaining_quantity"]
             if data.quantity < max(reserved, 1):
                 raise AppError("listing.quantity_below_reserved", 409, reserved=reserved)

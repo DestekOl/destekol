@@ -14,10 +14,12 @@ Erişim: **H** herkes, **O** oturum, **D** doğrulanmış oturum, **Y** yönetic
 | Uç | Erişim | Açıklama |
 | --- | --- | --- |
 | `GET /health`, `GET /meta` | H | Sağlık; kategori, il, rozet, kural kataloğu |
+| `POST /client-errors` | H | Uygulamanın hata raporu (`kind`: `flutter_error`, `image_load`, `network`; `message url stack app_version platform display_mode user_agent`). 204 döner, `client-errors.log`'a yazılır; geçerli anahtar varsa kullanıcı no eklenir. Gövde 16 KB, adres başına dakikada 20 (aşılırsa 429) |
 | `POST /auth/register`, `/auth/login` | H | Bireysel veya kurumsal hesap; token döner |
 | `GET PATCH /auth/me` | O | Profil; e-posta/telefon değişirse yeniden doğrulanır |
 | `POST /auth/password` | O | Parola değişir, diğer oturumlar kapanır |
 | `POST /auth/password/forgot`, `/reset` | H | Kodla parola sıfırlama |
+| `POST DELETE /auth/me/avatar` | O | Profil resmi yükle/değiştir (multipart `avatar`, ilan fotoğrafıyla aynı sınırlar) veya kaldır; `avatar_url` profilde, herkese açık profilde ve ilan sahibinde döner |
 | `POST /auth/me/delete` | O | Hesabı kapat, kişisel veriyi sil |
 | `POST /verify/{email,phone,edu}/send`, `/confirm` | O | Tek kullanımlık kod |
 | `POST /identity` | O | T.C. kimlik başvurusu |
@@ -26,7 +28,7 @@ Erişim: **H** herkes, **O** oturum, **D** doğrulanmış oturum, **Y** yönetic
 | `GET /listings` | H | Arama: `kind category city q tag lat lon radius_km owner_id limit offset` |
 | `GET /listings/{id}` | H | Onaysız ilanı yalnız sahibi ve yönetici görür |
 | `GET /listings/mine`, `GET /quota` | O | İlanlarım, kalan hak |
-| `POST /listings` | D | Yönetici onayına düşer |
+| `POST /listings` | D | Yönetici onayına düşer. `unlimited: true` sınırsız adet (yalnız `OFFER`, ihtiyaçta 422); `quantity` yok sayılır, çıktıda `unlimited` döner |
 | `PATCH /listings/{id}`, `POST .../close`, `POST .../photo` | O | İçerik değişirse yeniden onay |
 | `POST /listings/{id}/requests` | D | Adetli talep / destek teklifi |
 | `GET /listings/{id}/my-request` | O | Bu ilandaki son talebim |
@@ -45,7 +47,7 @@ Erişim: **H** herkes, **O** oturum, **D** doğrulanmış oturum, **Y** yönetic
 | `GET /admin/users`, `POST /admin/users/{id}/status` | Y | Arama, askıya alma |
 | `POST /admin/identity/{id}/review` | Y | Kimlik onayı |
 | `GET /admin/listings`, `POST .../{id}/review`, `.../{id}/remove` | Y | Ön onay kuyruğu, kaldırma |
-| `GET POST /admin/categories`, `PUT /{id}` | Y | Kategoriler |
+| `GET POST /admin/categories`, `PUT /{id}` | Y | Kategoriler (`uses_condition=false` ise o kategorideki ilanda `condition` hep `null`: gönderilen değer yok sayılır) |
 | `GET POST /admin/safe-points`, `PUT /{id}` | Y | Güvenli noktalar |
 | `GET /admin/reports`, `POST /{id}/resolve` | Y | Şikâyet kuyruğu |
 

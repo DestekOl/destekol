@@ -9,6 +9,7 @@ import '../../config/app_config.dart';
 import '../../config/strings.dart';
 import '../../core/app_state.dart';
 import '../../core/icons.dart';
+import '../../core/photo_picker.dart';
 import '../../models/account.dart';
 import '../../models/listing.dart';
 import '../../theme/app_theme.dart';
@@ -71,6 +72,7 @@ class _ListingFormState extends State<_ListingForm> {
   late String? _category = widget.listing?.category;
   late String? _condition = widget.listing?.condition;
   late int _quantity = widget.listing?.total ?? 1;
+  late bool _unlimited = widget.listing?.unlimited ?? false;
   late List<Tag> _tags = [...?widget.listing?.tags];
   List<Address>? _addresses;
   int? _address;
@@ -116,16 +118,11 @@ class _ListingFormState extends State<_ListingForm> {
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
-    final file = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: AppConfig.photoMaxWidth,
-      imageQuality: AppConfig.photoQuality,
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (mounted) setState(() => _photo = bytes);
+    final bytes = await pickPhotoBytes(source);
+    if (bytes != null && mounted) setState(() => _photo = bytes);
   }
 
+  bool get _usesCondition => context.read<AppState>().meta.category(_category ?? '')?.usesCondition ?? true;
   bool get _perishable => context.read<AppState>().meta.category(_category ?? '')?.perishable ?? false;
 
   Future<void> _submit() async {
@@ -157,13 +154,15 @@ class _ListingFormState extends State<_ListingForm> {
     final common = {
       'title': _title.text.trim(),
       'description': _description.text.trim(),
-      'condition': _condition,
+      'condition': _usesCondition ? _condition : null,
       'quantity': _quantity,
       'tags': [for (final t in _tags) t.toJson()],
     };
     if (!_isNew) return state.listings.update(widget.listing!.id, common);
     return state.listings.create({
       ...common,
+      // Sınırsız adet yalnız bağış ilanında olur; ihtiyaç ilanına geçilmişse bayrak gönderilmez.
+      'unlimited': _offer && _unlimited,
       'kind': _offer ? 'OFFER' : 'NEED',
       'category': _category,
       'address_id': _address,
@@ -228,17 +227,29 @@ class _ListingFormState extends State<_ListingForm> {
             decoration: const InputDecoration(labelText: S.description),
           ),
           const SizedBox(height: 6),
-          QuantityField(value: _quantity, max: 100, onChanged: (v) => setState(() => _quantity = v)),
-          gap,
-          DropdownButtonFormField<String?>(
-            initialValue: _condition,
-            decoration: const InputDecoration(labelText: S.condition),
-            items: [
-              const DropdownMenuItem(child: Text(S.conditionAny)),
-              for (final e in meta.conditions.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
-            ],
-            onChanged: (v) => setState(() => _condition = v),
-          ),
+          // Sınırsız seçeneği yalnız yeni bağış ilanında görünür: ilanın sınırsızlığı sonradan değişmez, ihtiyaç ilanı
+          // sabit adetlidir. Açıkken adet seçici gizlenir (sunucu adedi yok sayar).
+          if (_offer && _isNew)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(S.unlimited),
+              value: _unlimited,
+              onChanged: (v) => setState(() => _unlimited = v),
+            ),
+          if (!(_offer && _unlimited))
+            QuantityField(value: _quantity, max: 100, onChanged: (v) => setState(() => _quantity = v)),
+          if (_usesCondition) ...[
+            gap,
+            DropdownButtonFormField<String?>(
+              initialValue: _condition,
+              decoration: const InputDecoration(labelText: S.condition),
+              items: [
+                const DropdownMenuItem(child: Text(S.conditionAny)),
+                for (final e in meta.conditions.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) => setState(() => _condition = v),
+            ),
+          ],
           gap,
           TagEditor(
             tags: _tags,

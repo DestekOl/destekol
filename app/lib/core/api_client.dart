@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 
 import '../config/app_config.dart';
 import '../config/strings.dart';
+import 'error_reporter.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -78,7 +79,8 @@ class ApiClient {
     final http.Response response;
     try {
       response = await http.Response.fromStream(await _http.send(request).timeout(AppConfig.requestTimeout));
-    } on Exception {
+    } on Exception catch (error) {
+      ErrorReporter.network(request.url, error);
       throw const ApiError(0, 'network', S.networkError);
     }
     final text = utf8.decode(response.bodyBytes, allowMalformed: true);

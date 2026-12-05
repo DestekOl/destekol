@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _meta = {
   'categories': [
-    {'id': 1, 'code': 'BOOK', 'name': 'Kitap & Kırtasiye', 'description': '', 'icon': 'book', 'perishable': false,
+    {'id': 1, 'code': 'BOOK', 'name': 'Kitap & Kırtasiye', 'description': '', 'icon': 'book', 'perishable': false, 'uses_condition': true,
      'active': true, 'sort_order': 1},
   ],
   'conditions': {'GOOD': 'İyi'}, 'safe_point_types': {'PTT': 'PTT'}, 'report_reasons': {'OTHER': 'Diğer'},
@@ -26,13 +26,13 @@ const _meta = {
 const _listing = {
   'id': 7, 'kind': 'OFFER', 'category': 'BOOK', 'category_name': 'Kitap & Kırtasiye',
   'title': 'Çok uzun bir başlık taşmasın diye iki satıra bölünen kitap seti ilanı',
-  'description': '', 'condition': null, 'total_quantity': 3, 'remaining_quantity': 2,
+  'description': '', 'condition': null, 'total_quantity': 3, 'remaining_quantity': 2, 'unlimited': false,
   'tags': [{'key': 'renk', 'value': 'siyah'}], 'hygiene_confirmed': false, 'city': 'Sivas', 'district': 'Merkez',
   'latitude': 39.7, 'longitude': 37.0, 'approximate': true, 'distance_km': 2.4, 'photo_url': null,
   'review_status': 'APPROVED', 'review_note': null, 'status': 'ACTIVE', 'status_reason': null,
   'expires_at': '2027-01-01T00:00:00Z', 'created_at': '2026-12-01T00:00:00Z', 'is_mine': false,
   'owner': {'id': 2, 'account_type': 'ORGANIZATION', 'display_name': 'Örnek Yardım Derneği', 'identity_verified': true,
-            'edu_verified': false, 'points': 10},
+            'edu_verified': false, 'points': 10, 'avatar_url': null},
 };
 
 Future<void> _open(WidgetTester tester, Size size, {bool offline = false}) async {

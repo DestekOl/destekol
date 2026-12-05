@@ -64,6 +64,7 @@ class _CategoryFormState extends State<_CategoryForm> {
   late final _order = TextEditingController(text: '${widget.category?.sortOrder ?? 100}');
   late String _icon = widget.category?.icon ?? 'box';
   late bool _perishable = widget.category?.perishable ?? false;
+  late bool _usesCondition = widget.category?.usesCondition ?? true;
   late bool _active = widget.category?.active ?? true;
 
   @override
@@ -84,6 +85,7 @@ class _CategoryFormState extends State<_CategoryForm> {
         'description': _text.text.trim(),
         'icon': _icon,
         'perishable': _perishable,
+        'uses_condition': _usesCondition,
         'active': _active,
         'sort_order': int.parse(_order.text),
       }, id: widget.category?.id);
@@ -139,6 +141,12 @@ class _CategoryFormState extends State<_CategoryForm> {
             title: const Text(S.perishable),
             value: _perishable,
             onChanged: (v) => setState(() => _perishable = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(S.usesCondition),
+            value: _usesCondition,
+            onChanged: (v) => setState(() => _usesCondition = v),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

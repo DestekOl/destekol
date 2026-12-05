@@ -17,10 +17,10 @@ from api.services import audit, badges, identity, listings, requests
 from api.services.notifications import notify
 
 
-def profile(ctx: Ctx, user_id: int) -> ProfileOut:
-    """Herkese açık profil. Yönetici profilleri gösterilmez (404)."""
+def profile(ctx: Ctx, user_id: int, viewer: dict | None) -> ProfileOut:
+    """Herkese açık profil. Yönetici profilleri başkalarına gösterilmez (404), ama hesabın sahibi kendisininkini görebilir."""
     user = identity.get_user(ctx, user_id)
-    if user["role"] == "ADMIN":
+    if user["role"] == "ADMIN" and (viewer is None or viewer["id"] != user_id):
         raise AppError("user.not_found", 404)
     return ProfileOut(
         user=PublicUserOut.build(user), rating=users_repo.rating_summary(ctx.conn, user_id),

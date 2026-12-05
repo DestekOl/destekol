@@ -39,12 +39,14 @@ erDiagram
         int given_count "trigger"
         int received_count "trigger"
         int points "trigger"
+        text avatar_path "0010, profil resmi yolu (uploads/avatars/...), NULL ise yok"
     }
     categories {
         int id PK
         text code UK
         text name UK
         int perishable
+        int uses_condition "0009, durum sorulur mu"
     }
     listings {
         int id PK
@@ -53,6 +55,7 @@ erDiagram
         int category_id FK
         int total_quantity
         int remaining_quantity "trigger"
+        int unlimited "0011, 1 = sınırsız bağış; adetler 100 sabit"
         text review_status "PENDING, APPROVED, REJECTED"
         text status "ACTIVE, EXHAUSTED, COMPLETED, CLOSED, EXPIRED, REMOVED"
     }
@@ -154,7 +157,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | Talep açma | `trg_requests_insert_guard` | Beklemede başlar; kendi ilanına, onaysız/süresi dolmuş ilana, stoktan fazlasına talep açılamaz |
 | Durum | `trg_requests_transition_guard`, `trg_requests_frozen_columns`, `trg_requests_no_delete` | Yalnız izinli geçiş; adet/ilan değişmez; silinmez |
-| Stok | `trg_requests_approve_guard`, `trg_stock_reserve`, `trg_stock_release` | Onayda ayır, iptalde iade et, fazla onayı engelle |
+| Stok | `trg_requests_approve_guard`, `trg_stock_reserve`, `trg_stock_release` | Onayda ayır, iptalde iade et, fazla onayı engelle. `unlimited = 1` (0011, yalnız OFFER) ilanda ayırma ve iade atlanır, adetler 100 sabit kalır, ilan tükenmez; `v_stock_drift` bu ilanları saymaz |
 | İlan | `trg_listing_exhausted`, `trg_listing_restocked`, `trg_listing_completed` | Durum stoktan türer |
 | Teslim | `trg_requests_deliver_guard`, `trg_handovers_insert_guard`, `trg_delivery_statistics` | Kodsuz teslim yok; puan ve sayaç |
 | Buluşma | `trg_meetings_insert_guard`, `trg_meeting_completed`, `trg_meeting_cancelled` | Buluşma talebi izler |

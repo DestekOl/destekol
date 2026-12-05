@@ -102,6 +102,32 @@ def update_profile(ctx: Ctx, user: dict, data: ProfileUpdate) -> MeOut:
     return me(ctx, user["id"])
 
 
+# Profil resimlerinin upload_dir altındaki alt klasörü.
+AVATAR_FOLDER = "avatars"
+
+
+def set_avatar(ctx: Ctx, user: dict, data: bytes) -> MeOut:
+    """Profil resmini doğrular (ilan fotoğrafıyla aynı kurallar) ve kaydeder. Önceki resim dosyası silinir."""
+    with transaction(ctx.conn):
+        path = photos.store(ctx, AVATAR_FOLDER, user["id"], data)
+        repo.update(ctx.conn, user["id"], avatar_path=path)
+        audit.record(ctx, user["id"], "user.avatar_changed")
+    # Eski dosya işlem kaydedildikten sonra silinir: işlem geri alınırsa elde resim kalmaya devam eder.
+    if user["avatar_path"]:
+        photos.delete_files(ctx, [user["avatar_path"]])
+    return me(ctx, user["id"])
+
+
+def remove_avatar(ctx: Ctx, user: dict) -> MeOut:
+    """Profil resmini kaldırır ve dosyasını siler. Resmi olmayan kişi için de hata vermez (silme tekrarlanabilir)."""
+    if user["avatar_path"]:
+        with transaction(ctx.conn):
+            repo.update(ctx.conn, user["id"], avatar_path=None)
+            audit.record(ctx, user["id"], "user.avatar_removed")
+        photos.delete_files(ctx, [user["avatar_path"]])
+    return me(ctx, user["id"])
+
+
 def _set_password(ctx: Ctx, user_id: int, password: str, action: str) -> None:
     """Parolayı değiştirir, eski oturumları iptal eder ve denetim kaydı yazar."""
     with transaction(ctx.conn):
@@ -161,6 +187,8 @@ def delete_account(ctx: Ctx, user: dict, password: str) -> None:
     with transaction(ctx.conn):
         leave_platform(ctx, user_id, user_id, "listing.removed_deleted")
         photo_paths = photos.detach_all(ctx, user_id)
+        if user["avatar_path"]:
+            photo_paths.append(user["avatar_path"])
         addresses_repo.delete_all(ctx.conn, user_id)
         codes_repo.delete_for_user(ctx.conn, user_id)
         verifications_repo.delete_for_user(ctx.conn, user_id)
@@ -169,7 +197,8 @@ def delete_account(ctx: Ctx, user: dict, password: str) -> None:
         repo.update(
             ctx.conn, user_id, account_type="INDIVIDUAL", organization_name=None,
             first_name=TEXTS["account.deleted_first_name"], last_name=TEXTS["account.deleted_last_name"],
-            email=f"deleted-{user_id}@deleted.invalid", phone=None, password_hash="deleted", status="DELETED")
+            email=f"deleted-{user_id}@deleted.invalid", phone=None, password_hash="deleted", status="DELETED",
+            avatar_path=None)
         audit.record(ctx, user_id, "user.deleted")
     # Dosyalar işlem kaydedildikten sonra silinir: işlem geri alınırsa fotoğraflar kaybolmasın.
     photos.delete_files(ctx, photo_paths)

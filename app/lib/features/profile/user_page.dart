@@ -44,7 +44,7 @@ class UserPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Avatar(p.name, size: 76, organization: p.isOrganization),
+                  Avatar(p.name, size: 76, organization: p.isOrganization, path: p.avatarPath),
                   const SizedBox(width: 18),
                   Expanded(
                     child: Column(

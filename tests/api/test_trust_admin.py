@@ -43,6 +43,14 @@ def test_public_profile_hides_private_data(world):
     assert world.client.get(f"/api/v1/users/{world.admin.id}/profile").status_code == 404
 
 
+def test_admin_can_open_own_public_profile_but_not_others(world):
+    """Yönetici profili başkalarına görünmez ama hesabın sahibi kendi herkese açık profilini görebilir (Q19)."""
+    url = f"/users/{world.admin.id}/profile"
+    assert world.admin.call("GET", url).status_code == 200
+    assert world.person().call("GET", url).status_code == 404
+    assert world.client.get(f"/api/v1{url}").status_code == 404
+
+
 def test_reports_are_deduplicated_flagged_and_resolved(world):
     """Şikayetler: aynı hedefe ikinci açık şikayet ve kendini şikayet reddedilir, çok kişiden şikayet alan kuyruğun üstüne çıkar, yönetici çözer ve kapanmış şikayet tekrar çözülemez."""
     target = world.person("Hedef")
@@ -95,5 +103,4 @@ def test_meta_lists_catalogue(world):
     meta = world.client.get("/api/v1/meta").json()
     assert [c["code"] for c in meta["categories"]] == ["FOOD", "TEXTILE", "TECH", "FURNITURE", "BOOK", "OTHER"]
     assert len(meta["provinces"]) == 81 and "rule" not in str(meta["badges"]["FIRST_STEP"])
-    assert set(meta["upcoming"]) == {"SCHOLARSHIP", "SAPLING"}
     assert world.client.get("/api/v1/health").json()["status"] == "ok"

@@ -25,6 +25,8 @@ class CategoryIn(BaseModel):
     description: str = Field(default="", max_length=200)
     icon: str = Field(default="box", max_length=40)
     perishable: bool = False
+    # Eşyanın durumu (Yeni, İyi...) bu kategoride sorulsun mu? Kapalıysa ilanda durum hep boş kalır.
+    uses_condition: bool = True
     active: bool = True
     sort_order: int = Field(default=100, ge=0, le=1000)
 
@@ -59,6 +61,8 @@ class ListingIn(BaseModel):
     description: str = Field(default="", max_length=2000)
     condition: Condition | None = None
     quantity: int = Field(default=1, ge=1, le=100)
+    # Sınırsız adet (yalnız OFFER). True ise quantity yok sayılır; stok düşmez, ilan tükenmez.
+    unlimited: bool = False
     tags: list[Tag] = []
     address_id: int
     hygiene_confirmed: bool = False
@@ -85,6 +89,8 @@ class OwnerOut(BaseModel):
     identity_verified: bool
     edu_verified: bool
     points: int
+    # Profil resminin /uploads/... adresi; yoksa None (istemci baş harfleri gösterir).
+    avatar_url: str | None
 
 
 class ListingOut(BaseModel):
@@ -99,6 +105,8 @@ class ListingOut(BaseModel):
     condition: Condition | None
     total_quantity: int
     remaining_quantity: int
+    # Sınırsız bağış ilanı: istemci "21 / 21 adet" yerine "Sınırsız" gösterir (adet alanları 100 sabittir).
+    unlimited: bool
     tags: list[Tag]
     hygiene_confirmed: bool
     city: str
@@ -132,7 +140,7 @@ class ListingOut(BaseModel):
         # v_listings görünümünden gelen owner_* sütunlarını owner sözlüğüne toplar (owner_first_name -> first_name).
         owner = {k.removeprefix("owner_"): v for k, v in row.items() if k.startswith("owner_")}
         copied = ("id", "kind", "category_name", "title", "description", "condition", "total_quantity",
-                  "remaining_quantity", "hygiene_confirmed", "city", "district", "review_status", "review_note",
+                  "remaining_quantity", "unlimited", "hygiene_confirmed", "city", "district", "review_status", "review_note",
                   "status", "status_reason", "expires_at", "created_at")
         return cls(
             **{k: row[k] for k in copied}, category=row["category_code"], tags=tags, latitude=lat, longitude=lon,
@@ -140,7 +148,8 @@ class ListingOut(BaseModel):
             photo_url=photo_url(row["photo_path"]), is_mine=mine,
             owner=OwnerOut(id=owner["id"], account_type=owner["account_type"], display_name=display_name(owner),
                            identity_verified=owner["identity_status"] == "APPROVED",
-                           edu_verified=owner["edu_verified_at"] is not None, points=owner["points"]),
+                           edu_verified=owner["edu_verified_at"] is not None, points=owner["points"],
+                           avatar_url=photo_url(owner["avatar_path"])),
         )
 
 

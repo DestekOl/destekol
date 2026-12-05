@@ -211,6 +211,78 @@
     ]
    }
   },
+  "/api/v1/auth/me/avatar": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Upload Avatar",
+    "description": "Profil resmi yükler veya değiştirir (JPG, PNG veya WEBP, boyut sınırlı). Eski resim silinir.",
+    "operationId": "upload_avatar_api_v1_auth_me_avatar_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_avatar_api_v1_auth_me_avatar_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Delete Avatar",
+    "description": "Profil resmini kaldırır. Resmi yoksa da başarılı döner.",
+    "operationId": "delete_avatar_api_v1_auth_me_avatar_delete",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/auth/me/delete": {
    "post": {
     "tags": [
@@ -2271,8 +2343,13 @@
      "trust"
     ],
     "summary": "Profile",
-    "description": "Herkese açık profil: puan özeti, bağış sayıları, rozetler ve son yorumlar. Giriş gerekmez.",
+    "description": "Herkese açık profil: puan özeti, bağış sayıları, rozetler ve son yorumlar. Giriş gerekmez; anahtar varsa\nyönetici kendi profilini de görebilir.",
     "operationId": "profile_api_v1_users__user_id__profile_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
     "parameters": [
      {
       "name": "user_id",
@@ -3463,6 +3540,46 @@
      }
     }
    }
+  },
+  "/api/v1/client-errors": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Client Error",
+    "description": "İstemci hatasını client-errors.log'a yazar. Adres başına pencere içinde sınırlıdır (aşılırsa 429).",
+    "operationId": "client_error_api_v1_client_errors_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClientErrorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -3942,6 +4059,20 @@
     "title": "BadgeOut",
     "description": "Kazanılmış rozet: kodu ve kazanma anı. Etiket ve simge /meta kataloğundadır."
    },
+   "Body_upload_avatar_api_v1_auth_me_avatar_post": {
+    "properties": {
+     "avatar": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "Avatar"
+     }
+    },
+    "type": "object",
+    "required": [
+     "avatar"
+    ],
+    "title": "Body_upload_avatar_api_v1_auth_me_avatar_post"
+   },
    "Body_upload_photo_api_v1_listings__listing_id__photo_post": {
     "properties": {
      "photo": {
@@ -3985,6 +4116,11 @@
       "type": "boolean",
       "title": "Perishable",
       "default": false
+     },
+     "uses_condition": {
+      "type": "boolean",
+      "title": "Uses Condition",
+      "default": true
      },
      "active": {
       "type": "boolean",
@@ -4037,6 +4173,11 @@
       "title": "Perishable",
       "default": false
      },
+     "uses_condition": {
+      "type": "boolean",
+      "title": "Uses Condition",
+      "default": true
+     },
      "active": {
       "type": "boolean",
       "title": "Active",
@@ -4062,6 +4203,67 @@
     ],
     "title": "CategoryOut",
     "description": "Kategori cevabı: CategoryIn alanları artı id."
+   },
+   "ClientErrorIn": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "flutter_error",
+       "image_load",
+       "network"
+      ],
+      "title": "Kind"
+     },
+     "message": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Message"
+     },
+     "url": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Url",
+      "default": ""
+     },
+     "stack": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Stack",
+      "default": ""
+     },
+     "app_version": {
+      "type": "string",
+      "maxLength": 32,
+      "title": "App Version",
+      "default": ""
+     },
+     "platform": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Platform",
+      "default": ""
+     },
+     "display_mode": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Display Mode",
+      "default": ""
+     },
+     "user_agent": {
+      "type": "string",
+      "maxLength": 300,
+      "title": "User Agent",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "message"
+    ],
+    "title": "ClientErrorIn",
+    "description": "Bir istemci hatası: Flutter hatası, yüklenemeyen resim veya ağ hatası."
    },
    "CodeConfirmIn": {
     "properties": {
@@ -4347,6 +4549,11 @@
       "title": "Quantity",
       "default": 1
      },
+     "unlimited": {
+      "type": "boolean",
+      "title": "Unlimited",
+      "default": false
+     },
      "tags": {
       "items": {
        "$ref": "#/components/schemas/Tag"
@@ -4441,6 +4648,10 @@
      "remaining_quantity": {
       "type": "integer",
       "title": "Remaining Quantity"
+     },
+     "unlimited": {
+      "type": "boolean",
+      "title": "Unlimited"
      },
      "tags": {
       "items": {
@@ -4567,6 +4778,7 @@
      "condition",
      "total_quantity",
      "remaining_quantity",
+     "unlimited",
      "tags",
      "hygiene_confirmed",
      "city",
@@ -4746,6 +4958,17 @@
       "type": "string",
       "title": "Display Name"
      },
+     "avatar_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avatar Url"
+     },
      "email": {
       "type": "string",
       "title": "Email"
@@ -4844,6 +5067,7 @@
      "first_name",
      "last_name",
      "display_name",
+     "avatar_url",
      "email",
      "phone_masked",
      "role",
@@ -5090,6 +5314,17 @@
      "points": {
       "type": "integer",
       "title": "Points"
+     },
+     "avatar_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avatar Url"
      }
     },
     "type": "object",
@@ -5099,7 +5334,8 @@
      "display_name",
      "identity_verified",
      "edu_verified",
-     "points"
+     "points",
+     "avatar_url"
     ],
     "title": "OwnerOut",
     "description": "İlan sahibinin herkese açık özeti (tam ad yerine kısaltılmış ad)."
@@ -5326,6 +5562,17 @@
       "type": "string",
       "title": "Display Name"
      },
+     "avatar_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avatar Url"
+     },
      "email_verified": {
       "type": "boolean",
       "title": "Email Verified"
@@ -5357,6 +5604,7 @@
      "id",
      "account_type",
      "display_name",
+     "avatar_url",
      "email_verified",
      "phone_verified",
      "edu_verified",

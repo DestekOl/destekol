@@ -8,12 +8,13 @@ class Category {
         description = j['description'] as String,
         icon = j['icon'] as String,
         perishable = j['perishable'] as bool,
+        usesCondition = j['uses_condition'] as bool,
         active = j['active'] as bool,
         sortOrder = j['sort_order'] as int;
 
   final int id, sortOrder;
   final String code, name, description, icon;
-  final bool perishable, active;
+  final bool perishable, usesCondition, active;
 }
 
 /// Rozet ve "yakında" modüllerinin ortak biçimi.
@@ -34,7 +35,6 @@ class Meta {
     required this.safePointTypes,
     required this.reportReasons,
     required this.badges,
-    required this.upcoming,
     required this.provinces,
     required this.codeLength,
     required this.maxTags,
@@ -52,7 +52,6 @@ class Meta {
       safePointTypes: Map<String, String>.from(j['safe_point_types'] as Map),
       reportReasons: Map<String, String>.from(j['report_reasons'] as Map),
       badges: {for (final e in (j['badges'] as Json).entries) e.key: CatalogItem(e.value as Json)},
-      upcoming: {for (final e in (j['upcoming'] as Json).entries) e.key: CatalogItem(e.value as Json)},
       provinces: List<String>.from(j['provinces'] as List),
       codeLength: rules['code_length'] as int,
       maxTags: rules['max_tags_per_listing'] as int,
@@ -69,7 +68,6 @@ class Meta {
     safePointTypes: {},
     reportReasons: {},
     badges: {},
-    upcoming: {},
     provinces: [],
     codeLength: 6,
     maxTags: 12,
@@ -80,7 +78,7 @@ class Meta {
 
   final List<Category> categories;
   final Map<String, String> conditions, safePointTypes, reportReasons;
-  final Map<String, CatalogItem> badges, upcoming;
+  final Map<String, CatalogItem> badges;
   final List<String> provinces;
   final int codeLength, maxTags;
   final double latitude, longitude, radiusKm;

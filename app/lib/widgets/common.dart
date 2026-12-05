@@ -6,6 +6,7 @@ import '../config/app_config.dart';
 import '../config/strings.dart';
 import '../core/api_client.dart';
 import '../core/app_state.dart';
+import '../core/error_reporter.dart';
 import '../core/icons.dart';
 import '../theme/app_theme.dart';
 
@@ -265,29 +266,41 @@ class Pill extends StatelessWidget {
       );
 }
 
+/// Kişinin yuvarlak avatarı: [path] (sunucudaki `/uploads/...` yolu) doluysa profil resmi, yoksa (veya resim
+/// yüklenemezse) baş harf; kurumlarda bina simgesi.
 class Avatar extends StatelessWidget {
-  const Avatar(this.name, {super.key, this.size = 40, this.organization = false});
+  const Avatar(this.name, {super.key, this.size = 40, this.organization = false, this.path});
 
   final String name;
   final double size;
   final bool organization;
+  final String? path;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.tones.giveSoft,
-          borderRadius: BorderRadius.circular(organization ? size * .28 : size),
-        ),
-        child: organization
-            ? Icon(Icons.apartment_rounded, size: size * .52, color: context.tones.give)
-            : Text(
-                name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: size * .42, color: context.tones.give),
-              ),
-      );
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(organization ? size * .28 : size);
+    final fallback = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: context.tones.giveSoft, borderRadius: radius),
+      child: organization
+          ? Icon(Icons.apartment_rounded, size: size * .52, color: context.tones.give)
+          : Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: size * .42, color: context.tones.give),
+            ),
+    );
+    final url = path == null ? null : context.read<AppState>().client.photoUrl(path);
+    if (url == null) return fallback;
+    return ClipRRect(
+      borderRadius: radius,
+      child: Image.network(url, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, error, _) {
+        ErrorReporter.image(url, error);
+        return fallback;
+      }),
+    );
+  }
 }
 
 /// İlan fotoğrafı; yoksa kategorinin simgesi, ilan türünün rengiyle.
@@ -315,7 +328,10 @@ class ListingPhoto extends StatelessWidget {
     final url = state.client.photoUrl(path);
     if (url == null) return SizedBox.expand(child: placeholder);
     return SizedBox.expand(
-      child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder),
+      child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, error, _) {
+        ErrorReporter.image(url, error);
+        return placeholder;
+      }),
     );
   }
 }

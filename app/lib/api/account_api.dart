@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../core/api_client.dart';
 import '../models/account.dart';
 
@@ -11,6 +13,9 @@ class AccountApi {
       Session(await _c.post('/auth/login', {'email': email, 'password': password}) as Json);
   Future<Me> me() async => Me(await _c.get('/auth/me') as Json);
   Future<Me> update(Json data) async => Me(await _c.patch('/auth/me', data) as Json);
+  /// Profil resmini yükler veya değiştirir (ilan fotoğrafıyla aynı yükleme yöntemi, alan adı `avatar`).
+  Future<Me> uploadAvatar(Uint8List bytes) async => Me(await _c.upload('/auth/me/avatar', 'avatar', bytes) as Json);
+  Future<Me> deleteAvatar() async => Me(await _c.delete('/auth/me/avatar') as Json);
   Future<void> deleteAccount(String password) => _c.post('/auth/me/delete', {'password': password});
   Future<Session> changePassword(String current, String next) async =>
       Session(await _c.post('/auth/password', {'current_password': current, 'new_password': next}) as Json);

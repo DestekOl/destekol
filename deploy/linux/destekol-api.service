@@ -1,0 +1,20 @@
+# Istege bagli API servis sablonu. install.sh, update.env icinde INSTALL_API_UNIT=1 ise @...@ alanlarini doldurup
+# /etc/systemd/system/<SERVICE_NAME>.service olarak kurar. Sunucuda zaten bir API servisi varsa kurmayin.
+[Unit]
+Description=Destekol API (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@RUN_AS@
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=@APP_DIR@/deploy/production.env
+Environment=DATABASE_PATH=@DATABASE_PATH@
+Environment=UPLOAD_DIR=@UPLOAD_DIR@
+# Yalniz 127.0.0.1: disaridan erisim Cloudflare tuneli uzerinden. Istemci IP'si tunelin basligindan okunur.
+ExecStart=@APP_DIR@/.venv/bin/python -m uvicorn api.main:create_app --factory --host 127.0.0.1 --port @API_PORT@ --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -22,6 +22,8 @@ class Services:
     sms: SmsSender
     login_limiter: FailureLimiter
     handover_limiter: FailureLimiter
+    # İstemci hata raporlarını adres başına sınırlar (her kabul edilen rapor bir "hata" sayılır).
+    client_error_limiter: FailureLimiter
 
 
 @dataclass

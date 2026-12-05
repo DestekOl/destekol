@@ -33,6 +33,8 @@ class Settings:
     upload_dir: Path = DATA_DIR / "uploads"
     # Derlenmiş web uygulaması. Klasörde index.html varsa API ile aynı adresten sunulur.
     web_dir: Path = ROOT / "app" / "build" / "web"
+    # Günlük klasörü (LOG_DIR). Boşsa veritabanının yanındaki "logs" klasörü kullanılır (canlıda data/live/logs).
+    log_dir: Path | None = None
     secret_key: str = ""
     # Oturum imza anahtarından ayrıdır: oturum anahtarı yenilenirse T.C. özetleri değişmez, tekillik bozulmaz.
     identity_pepper: str = ""
@@ -99,6 +101,11 @@ class Settings:
     # Bir kişiyi bu kadar farklı kişi şikayet ederse yönetici kuyruğunun en üstünde işaretlenir.
     report_flag_threshold: int = 3
 
+    # İstemci hata raporu (POST /client-errors): bir adresten pencere içinde en çok bu kadar rapor, gövde üst sınırı bayt.
+    client_error_max_per_window: int = 20
+    client_error_window_seconds: int = 60
+    client_error_max_bytes: int = 16 * 1024
+
     # Süresi dolan ilanları kapatan bakım turunun aralığı.
     maintenance_interval_seconds: int = 60
 
@@ -106,6 +113,11 @@ class Settings:
     default_lat: float = 39.7505
     default_lon: float = 37.0150
     default_radius_km: float = 25.0
+
+    @property
+    def logs_dir(self) -> Path:
+        """Günlük dosyalarının klasörü: LOG_DIR verilmişse o, yoksa veritabanının yanındaki logs klasörü."""
+        return self.log_dir or self.database_path.parent / "logs"
 
     @property
     def is_local(self) -> bool:
@@ -142,6 +154,7 @@ def load_settings() -> Settings:
         database_path=Path(env.get("DATABASE_PATH") or base.database_path),
         upload_dir=Path(env.get("UPLOAD_DIR") or base.upload_dir),
         web_dir=Path(env.get("WEB_DIR") or base.web_dir),
+        log_dir=Path(env["LOG_DIR"]) if env.get("LOG_DIR") else None,
         secret_key=env.get("SECRET_KEY", ""),
         identity_pepper=env.get("IDENTITY_PEPPER", ""),
         cors_origins=_csv(env.get("CORS_ORIGINS", "")),

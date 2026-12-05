@@ -1,0 +1,22 @@
+# Bakim paneli (Q25): YALNIZ 127.0.0.1'de dinler, Cloudflare tunelinden ve internetten erisilemez.
+# install.sh, update.env icinde INSTALL_MAINTENANCE=1 (varsayilan) ise @...@ alanlarini doldurup kurar.
+# Acmak icin: ssh -L @MAINTENANCE_PORT@:127.0.0.1:@MAINTENANCE_PORT@ kullanici@sunucu  ->  http://127.0.0.1:@MAINTENANCE_PORT@
+[Unit]
+Description=Destekol maintenance panel (local only)
+After=network-online.target
+
+[Service]
+User=@RUN_AS@
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=@APP_DIR@/deploy/production.env
+Environment=DATABASE_PATH=@DATABASE_PATH@
+Environment=UPLOAD_DIR=@UPLOAD_DIR@
+# Adres ve port deploy/update.env icindeki MAINTENANCE_HOST / MAINTENANCE_PORT'tan okunur; loopback degilse acilmaz.
+ExecStart=@APP_DIR@/.venv/bin/python -m maintenance
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

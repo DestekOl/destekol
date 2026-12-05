@@ -7,12 +7,6 @@ etkilenmez. Rozet kuralları api/services/badges.py tarafından değerlendirilir
 """
 from __future__ import annotations
 
-# Proje sunumundaki gelecek vizyonu: istemcide "yakında" olarak gösterilir, API bunları kabul etmez.
-UPCOMING: dict[str, dict] = {
-    "SCHOLARSHIP": {"label": "Burs Modülü", "icon": "graduation", "text": "Öğrenciler için güvenilir nakdi burs transferi."},
-    "SAPLING": {"label": "Fidan Bağışı", "icon": "sprout", "text": "Doğa odaklı entegre sosyal sorumluluk adımı."},
-}
-
 # İlan türü: OFFER bağış veren kişinin ilanı, NEED ihtiyaç sahibinin ilanıdır. Anahtar veritabanındaki değerdir.
 LISTING_KINDS: dict[str, str] = {
     "OFFER": "Bağışlıyorum",

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -142,7 +143,7 @@ class _Details extends StatelessWidget {
     final meta = context.read<AppState>().meta;
     final facts = [
       (S.category, listing.categoryName),
-      (S.quantity, S.stock(listing.remaining, listing.total)),
+      (S.quantity, S.stock(listing.remaining, listing.total, unlimited: listing.unlimited)),
       if (listing.condition != null) (S.condition, meta.conditions[listing.condition] ?? listing.condition!),
       (S.expiresAt, Format.day(listing.expiresAt)),
     ];
@@ -217,7 +218,7 @@ class _OwnerCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
         child: ListTile(
           onTap: () => context.push('/user/${owner.id}'),
-          leading: Avatar(owner.name, organization: owner.isOrganization),
+          leading: Avatar(owner.name, organization: owner.isOrganization, path: owner.avatarPath),
           title: Text(owner.name, style: context.text.titleMedium),
           subtitle: Text(
             [
@@ -379,12 +380,63 @@ class _RequestFormState extends State<_RequestForm> {
       );
 }
 
-/// Eksi/artı düğmeli adet seçici.
-class QuantityField extends StatelessWidget {
+/// Eksi/artı düğmeli adet seçici. Ortadaki sayıya dokunulup değer elle de yazılabilir.
+class QuantityField extends StatefulWidget {
   const QuantityField({super.key, required this.value, required this.max, required this.onChanged, this.min = 1});
 
   final int value, min, max;
   final ValueChanged<int> onChanged;
+
+  @override
+  State<QuantityField> createState() => _QuantityFieldState();
+}
+
+class _QuantityFieldState extends State<QuantityField> {
+  /// Alanda görünen yazı; düğmelerle değer değişince yeniden eşitlenir.
+  late final _controller = TextEditingController(text: '${widget.value}');
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // Odak kaybında yarım kalan girdiyi sınıra çeker ya da son geçerli değere döndürür.
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commit();
+    });
+  }
+
+  @override
+  void didUpdateWidget(QuantityField old) {
+    super.didUpdateWidget(old);
+    // Eksi/artı düğmesi ya da dışarıdan gelen değer, yazılmakta olan sayıyı ezmeden alana yansır.
+    if (int.tryParse(_controller.text) != widget.value && widget.value != old.value) _show(widget.value);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _show(int v) => _controller.value = TextEditingValue(
+        text: '$v',
+        selection: TextSelection.collapsed(offset: '$v'.length),
+      );
+
+  /// Yazarken aralık içindeki sayılar anında uygulanır; aralık dışı ya da boş girdi odak kaybını bekler.
+  void _typed(String text) {
+    final v = int.tryParse(text);
+    if (v != null && v >= widget.min && v <= widget.max && v != widget.value) widget.onChanged(v);
+  }
+
+  /// Girdiyi [min, max] aralığına sıkıştırır; boşsa son geçerli değere döner.
+  void _commit() {
+    final v = int.tryParse(_controller.text);
+    final fixed = v == null ? widget.value : v.clamp(widget.min, widget.max);
+    _show(fixed);
+    if (fixed != widget.value) widget.onChanged(fixed);
+  }
 
   @override
   Widget build(BuildContext context) => Row(
@@ -392,15 +444,26 @@ class QuantityField extends StatelessWidget {
           Text(S.quantity, style: context.text.titleMedium),
           const Spacer(),
           IconButton.outlined(
-            onPressed: value > min ? () => onChanged(value - 1) : null,
+            onPressed: widget.value > widget.min ? () => widget.onChanged(widget.value - 1) : null,
             icon: const Icon(Icons.remove_rounded),
           ),
           SizedBox(
-            width: 56,
-            child: Text('$value', textAlign: TextAlign.center, style: context.text.headlineSmall),
+            width: 72,
+            child: TextField(
+              controller: _controller,
+              focusNode: _focus,
+              textAlign: TextAlign.center,
+              style: context.text.headlineSmall,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+              decoration: const InputDecoration(isDense: true, border: InputBorder.none),
+              onChanged: _typed,
+              onSubmitted: (_) => _commit(),
+              onTapOutside: (_) => _focus.unfocus(),
+            ),
           ),
           IconButton.outlined(
-            onPressed: value < max ? () => onChanged(value + 1) : null,
+            onPressed: widget.value < widget.max ? () => widget.onChanged(widget.value + 1) : null,
             icon: const Icon(Icons.add_rounded),
           ),
         ],

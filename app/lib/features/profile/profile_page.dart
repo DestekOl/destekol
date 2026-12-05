@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
 import '../../config/strings.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
+import '../../core/photo_picker.dart';
 import '../../models/account.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
@@ -36,7 +38,7 @@ class ProfilePage extends StatelessWidget {
         children: [
           Row(
             children: [
-              Avatar(me.displayName, size: 72, organization: me.isOrganization),
+              Avatar(me.displayName, size: 72, organization: me.isOrganization, path: me.avatarPath),
               const SizedBox(width: 18),
               Expanded(
                 child: Column(
@@ -171,6 +173,8 @@ class _EditFormState extends State<_EditForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _AvatarEditor(widget.me),
+          const SizedBox(height: 18),
           TextFormField(
             controller: _first,
             decoration: const InputDecoration(labelText: S.firstName),
@@ -203,6 +207,65 @@ class _EditFormState extends State<_EditForm> {
           BusyButton(label: S.save, onPressed: _save),
         ],
       ),
+    );
+  }
+}
+
+/// Profil resmi seç, çek veya kaldır. Sonuç hemen kaydedilir (profil formundaki Kaydet düğmesinden bağımsızdır)
+/// ve oturumdaki kullanıcı güncellenir; böylece profil sayfasındaki avatar da anında değişir.
+class _AvatarEditor extends StatelessWidget {
+  const _AvatarEditor(this.initial);
+
+  /// Panel açıldığındaki kullanıcı; güncel hali AppState'ten okunur.
+  final Me initial;
+
+  Future<void> _pick(BuildContext context, ImageSource source) async {
+    final state = context.read<AppState>();
+    final bytes = await pickPhotoBytes(source);
+    if (bytes == null || !context.mounted) return;
+    await attempt(context, () async => state.setMe(await state.accounts.uploadAvatar(bytes)),
+        success: S.profilePhotoSaved);
+  }
+
+  Future<void> _remove(BuildContext context) async {
+    final state = context.read<AppState>();
+    await attempt(context, () async => state.setMe(await state.accounts.deleteAvatar()),
+        success: S.profilePhotoRemoved);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = context.watch<AppState>().me ?? initial;
+    return Row(
+      children: [
+        Avatar(me.displayName, size: 72, organization: me.isOrganization, path: me.avatarPath),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _pick(context, ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text(S.pickPhoto),
+              ),
+              if (ImagePicker().supportsImageSource(ImageSource.camera))
+                OutlinedButton.icon(
+                  onPressed: () => _pick(context, ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text(S.takePhoto),
+                ),
+              if (me.avatarPath != null)
+                TextButton.icon(
+                  onPressed: () => _remove(context),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text(S.removePhoto),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

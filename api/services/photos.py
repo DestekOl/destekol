@@ -19,21 +19,29 @@ from api.services import audit, listings
 PHOTO_FOLDER = "listings"
 
 
-def save(ctx: Ctx, user: dict, listing_id: int, data: bytes) -> ListingOut:
-    """Fotoğrafı doğrular (boyut ve gerçek resim mi) ve kaydeder. İlan yeniden incelemeye döner, eski dosya silinir."""
+def store(ctx: Ctx, folder: str, owner_id: int, data: bytes) -> str:
+    """Resmi doğrular (boyut ve gerçek resim mi) ve upload_dir/<folder>/ altına yazar; veritabanına yazılacak göreli yolu döndürür.
+
+    İlan fotoğrafı ve profil resmi aynı kuralları paylaşır. Dosya adı sunucuda rastgele üretilir: istemcinin
+    gönderdiği ad hiçbir zaman kullanılmaz veya yeniden kullanılmaz."""
     settings = ctx.settings
     if len(data) > settings.max_upload_bytes:
         raise AppError("upload.too_large", 413, mb=settings.max_upload_bytes // (1024 * 1024))
     extension = detect_image(data)
     if extension is None:
         raise AppError("upload.not_image", 415)
+    path = f"{folder}/{owner_id}-{secrets.token_hex(8)}{extension}"
+    target = settings.upload_dir / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return path
+
+
+def save(ctx: Ctx, user: dict, listing_id: int, data: bytes) -> ListingOut:
+    """Fotoğrafı doğrular (boyut ve gerçek resim mi) ve kaydeder. İlan yeniden incelemeye döner, eski dosya silinir."""
     with transaction(ctx.conn):
         previous = listings.own_editable(ctx, user, listing_id)["photo_path"]
-        # Rastgele dosya adı: sunucu, istemcinin gönderdiği adı hiçbir zaman kullanmaz veya yeniden kullanmaz.
-        path = f"{PHOTO_FOLDER}/{listing_id}-{secrets.token_hex(8)}{extension}"
-        target = settings.upload_dir / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        path = store(ctx, PHOTO_FOLDER, listing_id, data)
         repo.update(ctx.conn, listing_id, photo_path=path, updated_at=now_text(), **listings.review_state(ctx))
         audit.record(ctx, user["id"], "listing.photo_changed", listing_id=listing_id)
     # Eski dosya işlem kaydedildikten sonra silinir: işlem geri alınırsa elde fotoğraf kalmaya devam eder.

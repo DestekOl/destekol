@@ -11,6 +11,7 @@ class Me {
         firstName = j['first_name'] as String,
         lastName = j['last_name'] as String,
         displayName = j['display_name'] as String,
+        avatarPath = j['avatar_url'] as String?,
         email = j['email'] as String,
         phoneMasked = j['phone_masked'] as String?,
         isAdmin = j['role'] == 'ADMIN',
@@ -29,7 +30,7 @@ class Me {
 
   final int id, points, given, received;
   final String firstName, lastName, displayName, email, identity;
-  final String? organizationName, phoneMasked, eduEmail, tcMasked, identityNote;
+  final String? organizationName, avatarPath, phoneMasked, eduEmail, tcMasked, identityNote;
   final bool isAdmin, isOrganization, emailVerified, phoneVerified, eduVerified;
 
   /// Zorunlu doğrulamalar tamam mı: ilan verebilir ve talepte bulunabilir.

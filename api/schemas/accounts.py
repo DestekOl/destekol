@@ -23,6 +23,7 @@ from api.schemas.common import (
     Password,
     PersonName,
 )
+from api.schemas.listings import photo_url
 
 
 def is_verified(user: dict, channel: str) -> bool:
@@ -116,6 +117,8 @@ class MeOut(BaseModel):
     first_name: str
     last_name: str
     display_name: str
+    # Profil resminin /uploads/... adresi; yoksa None (istemci baş harfleri gösterir).
+    avatar_url: str | None
     email: str
     phone_masked: str | None
     role: Literal["USER", "ADMIN"]
@@ -139,7 +142,7 @@ class MeOut(BaseModel):
             **{k: user[k] for k in ("id", "account_type", "organization_name", "first_name", "last_name", "email",
                                     "role", "status", "edu_email", "tc_masked", "identity_note", "points",
                                     "given_count", "received_count", "created_at")},
-            display_name=display_name(user),
+            display_name=display_name(user), avatar_url=photo_url(user["avatar_path"]),
             phone_masked=mask_phone(user["phone"]) if user["phone"] else None,
             verification=VerificationState(
                 email=is_verified(user, "email"), phone=is_verified(user, "phone"), edu=is_verified(user, "edu"),
@@ -218,6 +221,7 @@ class PublicUserOut(BaseModel):
     id: int
     account_type: AccountType
     display_name: str
+    avatar_url: str | None
     email_verified: bool
     phone_verified: bool
     edu_verified: bool
@@ -228,7 +232,7 @@ class PublicUserOut(BaseModel):
     @classmethod
     def build(cls, user: dict) -> "PublicUserOut":
         """Veritabanı satırından herkese açık görünümü kurar (yalnız doğrulama durumları açılır, değerleri değil)."""
-        return cls(id=user["id"], account_type=user["account_type"], display_name=display_name(user),
+        return cls(id=user["id"], account_type=user["account_type"], display_name=display_name(user), avatar_url=photo_url(user["avatar_path"]),
                    email_verified=is_verified(user, "email"), phone_verified=is_verified(user, "phone"),
                    edu_verified=is_verified(user, "edu"), identity_verified=is_verified(user, "identity"),
                    points=user["points"], member_since=user["created_at"])

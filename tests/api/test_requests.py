@@ -239,3 +239,35 @@ def test_messages_are_private_and_closed_with_the_request(world):
     owner.post(f"/requests/{request_id}/decision", {"decision": "REJECT"})
     assert code_of(user.call("POST", url, 409, json={"body": "?"})) == "message.closed"
     assert "Merhaba" not in str(world.admin.get("/admin/audit"))
+
+
+def test_unlimited_offer_never_runs_out(world):
+    """Sınırsız bağış ilanı (Q23): talepler ve teslimler stoğu düşürmez, ilan tükenmez ve kapanmaz; adet alanı yine de 'sınırsız' der."""
+    giver = world.person()
+    listing = world.listing(giver, unlimited=True)
+    assert listing["unlimited"] is True
+    # Her talep ilan başına en fazla 100 adet olabilir (talep şeması sınırı); sınırsız ilan bunu aşamaz ama tüketmez de.
+    receivers = [world.person() for _ in range(3)]
+    ids = [world.approved(giver, who, listing, 100) for who in receivers]
+    mid = giver.get(f"/listings/{listing['id']}")
+    assert (mid["status"], mid["unlimited"]) == ("ACTIVE", True)
+    for who, request_id in zip(receivers, ids):
+        world.deliver(giver, who, request_id)
+    after = giver.get(f"/listings/{listing['id']}")
+    assert (after["status"], after["unlimited"]) == ("ACTIVE", True)
+    # Teslimlerden sonra da yeni talep alır.
+    world.request(world.person(), listing, 5)
+    # Onaylı talebi iptal etmek de stoğu bozmaz.
+    extra = world.person()
+    request_id = world.approved(giver, extra, listing, 7)
+    extra.post(f"/requests/{request_id}/cancel")
+    assert giver.get(f"/listings/{listing['id']}")["status"] == "ACTIVE"
+
+
+def test_limited_offer_still_runs_out(world):
+    """Sınırlı ilan eskisi gibi çalışır: stok biter, ilan EXHAUSTED olur ve unlimited false döner."""
+    giver, receiver = world.person(), world.person()
+    listing = world.listing(giver, quantity=2)
+    assert listing["unlimited"] is False
+    world.approved(giver, receiver, listing, 2)
+    assert giver.get(f"/listings/{listing['id']}")["status"] == "EXHAUSTED"

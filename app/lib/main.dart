@@ -5,13 +5,16 @@ import 'package:provider/provider.dart';
 
 import 'config/strings.dart';
 import 'core/app_state.dart';
+import 'core/error_reporter.dart';
 import 'core/router.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('tr');
-  runApp(DestekolApp(state: await AppState.start()));
+  final state = await AppState.start();
+  ErrorReporter.install((body) => state.client.post('/client-errors', body));
+  runApp(DestekolApp(state: state));
 }
 
 class DestekolApp extends StatefulWidget {

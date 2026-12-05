@@ -64,7 +64,10 @@ abstract final class S {
   static String results(int n) => '$n ilan';
   static String kmAway(double km) => km < 1 ? '1 km içinde' : '${km.toStringAsFixed(km < 10 ? 1 : 0)} km';
   static String within(double km) => '${km.toStringAsFixed(0)} km içinde';
-  static String stock(int left, int total) => total == 1 ? '1 adet' : '$left / $total adet';
+  /// Adet metni. Sınırsız bağış ilanında ("21 / 21" yerine) sadece [unlimited] yazısı gösterilir.
+  static String stock(int left, int total, {bool unlimited = false}) =>
+      unlimited ? S.unlimited : (total == 1 ? '1 adet' : '$left / $total adet');
+  static const unlimited = 'Sınırsız';
 
   // --- İlan ---
   static const requestOffer = 'Talep et';
@@ -234,6 +237,9 @@ abstract final class S {
 
   static const profile = 'Profil';
   static const editProfile = 'Bilgilerimi düzenle';
+  static const profilePhotoSaved = 'Profil fotoğrafı güncellendi';
+  static const profilePhotoRemoved = 'Profil fotoğrafı kaldırıldı';
+  static const removePhoto = 'Fotoğrafı kaldır';
   static const emailChange = 'E-posta değişirse yeniden doğrulanır ve mevcut parola istenir.';
   static const changePassword = 'Parola değiştir';
   static const passwordChanged = 'Parola değişti, diğer cihazlardaki oturumlar kapandı';
@@ -276,7 +282,6 @@ abstract final class S {
   static const serverText = 'Telefondan denerken bilgisayarınızın yerel ağ adresini yazın.';
   static const serverOk = 'Sunucuya bağlanıldı';
   static const serverBad = 'Adres http:// ya da https:// ile başlamalı.';
-  static const about = 'Yakında';
 
   // --- Bildirimler ---
   static const inbox = 'Bildirimler';
@@ -315,6 +320,7 @@ abstract final class S {
   static const codeField = 'Kod';
   static const iconField = 'Simge';
   static const perishable = 'Bozulabilir (hijyen beyanı ister)';
+  static const usesCondition = 'Eşyanın durumu sorulur (Yeni, İyi...)';
   static const activeField = 'Kullanımda';
   static const sortOrder = 'Sıra';
   static const typeField = 'Tür';

@@ -26,10 +26,14 @@ class Owner {
         isOrganization = j['account_type'] == 'ORGANIZATION',
         identityVerified = j['identity_verified'] as bool,
         eduVerified = j['edu_verified'] as bool,
-        points = j['points'] as int;
+        points = j['points'] as int,
+        avatarPath = j['avatar_url'] as String?;
 
   final int id, points;
   final String name;
+
+  /// Profil resminin `/uploads/...` yolu; yoksa null (baş harfler gösterilir).
+  final String? avatarPath;
   final bool isOrganization, identityVerified, eduVerified;
 }
 
@@ -44,6 +48,7 @@ class Listing {
         condition = j['condition'] as String?,
         total = j['total_quantity'] as int,
         remaining = j['remaining_quantity'] as int,
+        unlimited = j['unlimited'] as bool,
         tags = [for (final t in j['tags'] as List) Tag.of(t as Json)],
         hygieneConfirmed = j['hygiene_confirmed'] as bool,
         city = j['city'] as String,
@@ -63,6 +68,8 @@ class Listing {
         isMine = j['is_mine'] as bool;
 
   final int id, total, remaining;
+  /// Sınırsız bağış ilanı: stok düşmez, adet yerine "Sınırsız" gösterilir.
+  final bool unlimited;
   final bool isOffer, hygieneConfirmed, approximate, isMine;
   final String category, categoryName, title, description, city, district, reviewStatus, status;
   final String? condition, photoPath, reviewNote, statusReason;

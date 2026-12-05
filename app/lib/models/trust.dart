@@ -28,6 +28,7 @@ class Profile {
   Profile(Json j)
       : id = (j['user'] as Json)['id'] as int,
         name = (j['user'] as Json)['display_name'] as String,
+        avatarPath = (j['user'] as Json)['avatar_url'] as String?,
         isOrganization = (j['user'] as Json)['account_type'] == 'ORGANIZATION',
         identityVerified = (j['user'] as Json)['identity_verified'] as bool,
         eduVerified = (j['user'] as Json)['edu_verified'] as bool,
@@ -42,6 +43,7 @@ class Profile {
 
   final int id, points, ratingCount, given, received;
   final String name;
+  final String? avatarPath;
   final bool isOrganization, identityVerified, eduVerified;
   final DateTime memberSince;
   final double? average;

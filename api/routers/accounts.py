@@ -6,7 +6,9 @@ docs/openapi.json içinde uç nokta açıklaması olarak görünür.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, File, UploadFile
 
 from api.config.messages import TEXTS
 from api.routers.deps import CtxDep, UserDep
@@ -57,6 +59,20 @@ def me(ctx: CtxDep, user: UserDep):
 def update_me(data: ProfileUpdate, ctx: CtxDep, user: UserDep):
     """Ad, soyad, telefon veya e-postayı günceller. Telefon veya e-posta değişirse yeniden doğrulama gerekir."""
     return accounts.update_profile(ctx, user, data)
+
+
+@router.post("/auth/me/avatar", response_model=MeOut, tags=["auth"])
+def upload_avatar(ctx: CtxDep, user: UserDep, avatar: Annotated[UploadFile, File()]):
+    """Profil resmi yükler veya değiştirir (JPG, PNG veya WEBP, boyut sınırlı). Eski resim silinir."""
+    # Sınırın bir bayt fazlası okunur: büyük dosya, tamamı belleğe alınmadan reddedilir.
+    data = avatar.file.read(ctx.settings.max_upload_bytes + 1)
+    return accounts.set_avatar(ctx, user, data)
+
+
+@router.delete("/auth/me/avatar", response_model=MeOut, tags=["auth"])
+def delete_avatar(ctx: CtxDep, user: UserDep):
+    """Profil resmini kaldırır. Resmi yoksa da başarılı döner."""
+    return accounts.remove_avatar(ctx, user)
 
 
 @router.post("/auth/me/delete", status_code=204, tags=["auth"])

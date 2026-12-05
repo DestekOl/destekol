@@ -131,13 +131,19 @@ class _Info extends StatelessWidget {
               child: showStatus ? listingStatusPill(context, listing) : Pill.kind(context, offer: listing.isOffer),
             ),
             const Spacer(),
-            Text(S.stock(listing.remaining, listing.total), style: muted),
+            Text(S.stock(listing.remaining, listing.total, unlimited: listing.unlimited), style: muted),
           ],
         ),
         const SizedBox(height: 8),
         Text(listing.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleMedium),
         const SizedBox(height: 4),
-        Text(listing.owner.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+        Row(
+          children: [
+            Avatar(listing.owner.name, size: 18, organization: listing.owner.isOrganization, path: listing.owner.avatarPath),
+            const SizedBox(width: 6),
+            Expanded(child: Text(listing.owner.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
+          ],
+        ),
         Row(
           children: [
             Icon(Icons.place_outlined, size: 15, color: context.tones.muted),

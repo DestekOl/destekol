@@ -178,6 +178,17 @@ def test_photo_is_checked_by_content(world):
     assert world.client.get(first).status_code == 404  # değişen eski dosya silinmiştir
 
 
+def test_uploads_are_readable_from_any_origin(world):
+    """Fotoğraf CORS ve CORP başlıklarıyla gelir, Origin göndermeyen istekte de (Cloudflare önbelleği bu kopyayı herkese verir)."""
+    owner = world.person()
+    url = owner.call("POST", f"/listings/{world.listing(owner)['id']}/photo", 200,
+                     files={"photo": ("a.png", PNG)}).json()["photo_url"]
+    for headers in ({}, {"Origin": "https://baska.example"}):
+        response = world.client.get(url, headers=headers)
+        assert response.headers["access-control-allow-origin"] == "*"
+        assert response.headers["cross-origin-resource-policy"] == "cross-origin"
+
+
 def test_weekly_quota_limits_asking_not_giving(world):
     """Haftalık kota yalnız ihtiyaç ilanını sınırlar, bağış ilanını sınırlamaz. Süre geçince hak yenilenir."""
     user = world.person()
@@ -235,3 +246,32 @@ def test_categories_are_managed_by_admin(world):
     assert "TOY" not in [c["code"] for c in world.client.get("/api/v1/categories").json()]
     bad = {"kind": "OFFER", "category": "TOY", "title": "Oyuncak", "address_id": owner.address_id}
     assert owner.call("POST", "/listings", json=bad).status_code == 422
+
+
+def test_condition_follows_the_category_flag(world):
+    """uses_condition=false olan kategoride durum NULL saklanır (gönderilen değer yok sayılır), true olanda korunur ve bayrak yönetici uçlarından gidip gelir."""
+    body = {"code": "SAPLING", "name": "Fidan", "uses_condition": False}
+    created = world.admin.post("/admin/categories", body, 201)
+    assert created["uses_condition"] is False
+    owner = world.person()
+    plain = world.listing(owner, category="SAPLING", condition="NEW")
+    assert plain["condition"] is None
+    assert world.listing(owner, category="BOOK", condition="NEW")["condition"] == "NEW"
+    # Sınıf kategorisinde durum zorunlu değildir: gönderilmezse NULL kalır.
+    assert world.listing(owner, category="BOOK")["condition"] is None
+    # Düzenleme de bayrağa uyar: durum kullanmayan kategoride güncelleme değeri yazmaz.
+    assert owner.call("PATCH", f"/listings/{plain['id']}", 200, json={"condition": "USED"}).json()["condition"] is None
+    world.admin.call("PUT", f"/admin/categories/{created['id']}", 200, json={**body, "uses_condition": True})
+    meta = {c["code"]: c["uses_condition"] for c in world.client.get("/api/v1/meta").json()["categories"]}
+    assert meta["SAPLING"] is True and meta["FOOD"] is False and meta["BOOK"] is True
+
+
+def test_unlimited_is_for_offers_only(world):
+    """Sınırsız adet yalnız bağış ilanında olur (Q23): ihtiyaç ilanında 422, bağışta kabul edilir ve sahibi adedi değiştirmeye çalışsa da sınırsız kalır."""
+    owner = world.person()
+    body = {"kind": "NEED", "category": "BOOK", "title": "Kitap lazım", "address_id": owner.address_id, "unlimited": True}
+    assert code_of(owner.call("POST", "/listings", 422, json=body)) == "listing.unlimited_offer_only"
+    listing = world.listing(owner, unlimited=True, quantity=3)
+    assert listing["unlimited"] is True
+    patched = owner.call("PATCH", f"/listings/{listing['id']}", 200, json={"quantity": 2}).json()
+    assert patched["unlimited"] is True and patched["status"] == "ACTIVE"

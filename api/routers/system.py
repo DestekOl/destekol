@@ -33,7 +33,6 @@ def meta(ctx: CtxDep) -> dict[str, Any]:
     return {
         "app": {"name": s.app_name, "version": s.app_version},
         "categories": [CategoryOut(**row) for row in categories.all_rows(ctx)],
-        "upcoming": catalog.UPCOMING,
         "kinds": catalog.LISTING_KINDS,
         "conditions": catalog.CONDITIONS,
         "safe_point_types": catalog.SAFE_POINT_TYPES,

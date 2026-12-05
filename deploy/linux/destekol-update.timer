@@ -1,0 +1,12 @@
+# Guncelleme zamani. @SCHEDULE@ alanini install.sh, deploy/update.env icindeki SCHEDULE degeriyle doldurur;
+# takvimi degistirmek icin update.env'i duzenleyip install.sh'i yeniden calistirin (bu dosyayi elle duzenlemeyin).
+[Unit]
+Description=Destekol scheduled self-update
+
+[Timer]
+OnCalendar=@SCHEDULE@
+# Sunucu o saatte kapaliysa acilinca kacirilan calisma yapilir.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

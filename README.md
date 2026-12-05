@@ -66,7 +66,7 @@ uvicorn api.main:create_app --factory --reload
 Veritabanı ilk açılışta kendiliğinden kurulur. Swagger: **http://127.0.0.1:8000/docs**
 
 Demo hesapları (`Demo12345`): `admin@`, `ayse@`, `mehmet@`, `dernek@demo.destekol.com.tr`.
-Kendi hesabını yönetici yapmak için: `python -m tools.make_admin eposta@ornek.com`
+Kendi hesabını yönetici yapmak için: `python -m tools.make_admin eposta@ornek.com` (sunucuda normal yol: bakım paneli, `deploy/linux/README.md`)
 
 ## Test
 
@@ -84,8 +84,6 @@ Her API testinden sonra stok ve sayaç tutarlılığı da denetlenir (`v_stock_d
 - QR / PIN ile teslim, güvenli buluşma noktası önerisi, "gelmedi" bildirimi, mesajlaşma
 - Bağış puanı, 9 rozet, karşılıklı puanlama, haftalık kota, şikâyet
 - Yönetim: onay kuyruğu, kullanıcı, kategori, güvenli nokta, istatistik, değiştirilemez denetim kaydı
-
-Burs Modülü ve Fidan Bağışı gelecek vizyonudur; `/meta` içinde "yakında" olarak döner.
 
 ## Emeği geçenler
 

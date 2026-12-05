@@ -105,7 +105,7 @@ def test_every_private_route_needs_a_token(world):
     public = {("POST", "/auth/register"), ("POST", "/auth/login"), ("POST", "/auth/password/forgot"),
               ("POST", "/auth/password/reset"), ("GET", "/listings"), ("GET", "/listings/{listing_id}"),
               ("GET", "/categories"), ("GET", "/tags"), ("GET", "/safe-points"), ("GET", "/health"), ("GET", "/meta"),
-              ("GET", "/users/{user_id}/profile")}
+              ("GET", "/users/{user_id}/profile"), ("POST", "/client-errors")}
     checked = 0
     for path, methods in world.app.openapi()["paths"].items():
         for method in methods:
