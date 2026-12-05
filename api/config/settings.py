@@ -31,8 +31,9 @@ class Settings:
     app_version: str = "1.0.0"
     database_path: Path = DATA_DIR / "destekol.db"
     upload_dir: Path = DATA_DIR / "uploads"
-    # Derlenmiş web uygulaması. Klasörde index.html varsa API ile aynı adresten sunulur.
-    web_dir: Path = ROOT / "app" / "build" / "web"
+    # Derlenmiş web uygulaması. Klasörde index.html varsa API ile aynı adresten sunulur. web_dist depoda tutulur:
+    # sunucuda Flutter yoktur, yeni arayüz git pull ile gelir (app/tool/build_web.ps1 üretir).
+    web_dir: Path = ROOT / "web_dist"
     # Günlük klasörü (LOG_DIR). Boşsa veritabanının yanındaki "logs" klasörü kullanılır (canlıda data/live/logs).
     log_dir: Path | None = None
     secret_key: str = ""

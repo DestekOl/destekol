@@ -180,21 +180,15 @@ dener ve geri döner; düzeltmeyi itince kendiliğinden geçer.
 
 ## Web arayüzü (Flutter sunucuda yok)
 
-API, derlenmiş web arayüzünü `WEB_DIR` (varsayılan `app/build/web`) klasöründen sunar. Bu klasör depoda yoktur
-(derleme çıktısı). Sunucuya Flutter kurmak gerekmez:
+Derlenmiş web arayüzü depodaki `web_dist/` klasöründe durur ve API onu `WEB_DIR` (varsayılan `web_dist`) üzerinden
+sunar. Sunucuya Flutter kurmak gerekmez: yeni arayüz, API koduyla birlikte aynı `git pull` ile gelir. Bu yüzden
+`WEB_BUILD=never` varsayılandır (`auto`/`always` yalnız sunucuda Flutter varsa anlamlıdır).
 
-- `WEB_BUILD=auto` (varsayılan): gelen sürümde `app/` değiştiyse ve sunucuda `flutter` varsa derlenir; yoksa **eski web
-  dosyaları yerinde kalır**, API yine güncellenir ve kayıtta uyarı görünür. `always` Flutter'ı şart koşar, `never`
-  hiç denemez.
-- Arayüz değiştiğinde yayın adımı (kendi bilgisayarınızda, depo kökünde):
+Arayüz değiştiğinde (kendi bilgisayarınızda):
 
-  ```powershell
-  cd app; flutter build web --release; cd ..
-  tar -czf web.tgz -C app/build web
-  scp web.tgz sahip@sunucu:/tmp/
-  ssh sahip@sunucu "cd /var/www/destekol/app && mkdir -p build && rm -rf build/web.new && mkdir build/web.new && tar -xzf /tmp/web.tgz -C build/web.new --strip-components=1 && rm -rf build/web.old && (mv build/web build/web.old || true) && mv build/web.new build/web"
-  ```
+```powershell
+cd app; ./tool/build_web.ps1; cd ..
+git add web_dist; git commit -m "build: update web_dist"; git push
+```
 
-  Önce API'yi (git push + güncelleme), sonra web'i yayınlayın; yeni arayüz eski API'ye istek atmasın.
-  İleride bu adım GitHub Actions ile otomatikleştirilebilir (derlenmiş web'i sürüm eki olarak yükleyip güncelleyicinin
-  indirmesi); şimdilik elle kopyalamak en az hareketli parça.
+Sunucu bir sonraki güncellemede (zamanlanmış ya da bakım panelinden elle) yeni arayüzü alır.
