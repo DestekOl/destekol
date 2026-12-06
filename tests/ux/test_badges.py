@@ -15,7 +15,7 @@ def badge_codes(world, person) -> set[str]:
 def give(world, giver, listing, quantity: int = 1):
     """Yeni bir alıcı bu ilana talep gönderir, veren onaylar ve QR ile teslim eder. Alıcıyı ve talep id'sini döndürür.
 
-    Her teslim için yeni alıcı kullanılır: bir kişinin aynı ilanda tek açık talebi olabilir ve haftalık hakkı sınırlıdır.
+    Her teslim için yeni alıcı kullanılır: bir kişinin aynı ilanda tek açık talebi olabilir, haftalık hakkı da sınırlı.
     """
     receiver = world.person("Mehmet")
     request_id = world.approved(giver, receiver, listing, quantity)
