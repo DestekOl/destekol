@@ -6,9 +6,9 @@ veritabanı, REST API'si ve uygulaması (Windows, Android, web; iOS, macOS ve Li
 | | |
 | --- | --- |
 | Veritabanı | SQLite, düz SQL: 21 tablo, 6 görünüm, 23 tetikleyici |
-| API | Python, FastAPI: 65 uç, JWT oturum |
+| API | Python, FastAPI: 68 uç, JWT oturum |
 | Uygulama | Flutter, tek kod tabanı: telefon, tablet, masaüstü, web |
-| Test | 132 test (veritabanı + API), 11 arayüz testi, 1 uçtan uca uygulama testi |
+| Test | 220 test (veritabanı, API, bakım paneli, araçlar, kullanıcı deneyimi), 32 arayüz testi, 1 uçtan uca uygulama testi |
 
 ## Depo haritası
 
@@ -26,12 +26,17 @@ destekol/
 │   ├── schemas/         Girdi / çıktı biçimleri
 │   ├── core/            Güvenlik, bağlantı, QR, e-posta
 │   └── config/          Ayarlar, metinler, katalog
+├── maintenance/         Sunucuya özel bakım paneli (yalnız 127.0.0.1)
 ├── app/                 Flutter uygulaması (bütün platformlar)
-├── deploy/              Kendi bilgisayarından Cloudflare Tunnel ile yayın
+├── web_dist/            Derlenmiş web uygulaması (API bunu sunar)
+├── deploy/              Cloudflare Tunnel ile yayın; linux/: Ubuntu sunucu, otomatik güncelleme
 ├── tests/
 │   ├── db/              Yalnız veritabanı kuralları
-│   └── api/             Uçtan uca API testleri
-├── tools/               Demo veri, yönetici atama, şema çıktısı
+│   ├── api/             Uçtan uca API testleri
+│   ├── maintenance/     Bakım paneli
+│   ├── tools/           Güncelleyici, kontrast aracı
+│   └── ux/              Kullanıcı yolculuğu ve uygulama sözleşmesi
+├── tools/               Demo veri, yönetici atama, şema çıktısı, yedek, tanılama, güncelleyici, tablo/E/R çizimi
 └── docs/                Belgeler
 ```
 
@@ -44,8 +49,10 @@ destekol/
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Katmanlar, güvenlik, bilinen sınırlar |
 | [docs/EMIR_SEMASINDAN_GECIS.md](docs/EMIR_SEMASINDAN_GECIS.md) | İlk şemadan ad eşlemesi ve giderilen pürüzler |
 | [deploy/README.md](deploy/README.md) | Alan adıyla yayına alma, yedek, otomatik başlatma |
+| [deploy/linux/README.md](deploy/linux/README.md) | Ubuntu sunucu: otomatik güncelleme, bakım paneli |
 | [app/README.md](app/README.md) | Uygulamayı çalıştırma, derleme, klasörler, tasarım |
-| [docs/tablolar.pdf](docs/tablolar.pdf) | Bütün tablolar örnek değerlerle çizili |
+| [docs/ux/README.md](docs/ux/README.md) | Kullanıcı deneyimi: personalar, akışlar, erişilebilirlik, ekranlar, testler |
+| [docs/tablolar.pdf](docs/tablolar.pdf) | Chen gösterimiyle E/R diyagramı ve bütün tablolar örnek değerlerle (`python -m tools.draw_tables`) |
 | [db/README.md](db/README.md), [api/README.md](api/README.md) | Klasör kuralları |
 
 ## Kurulum
@@ -78,12 +85,13 @@ Her API testinden sonra stok ve sayaç tutarlılığı da denetlenir (`v_stock_d
 
 ## Neler var
 
-- Tek hesapla hem bağış hem ihtiyaç ilanı; bireysel ve kurumsal hesap
+- Tek hesapla hem bağış hem ihtiyaç ilanı; bireysel ve kurumsal hesap, profil resmi
 - E-posta, SMS ve `.edu` doğrulaması; T.C. kimlik başvurusu (numara saklanmaz); parola sıfırlama; hesap silme
-- Adetli ilan ve kısmi talep, yönetici ön onayı, tek kategori + çok değerli etiketler, konum ve etiketle arama, fotoğraf
+- Adetli ilan ve kısmi talep, sınırsız bağış ilanı, durumu yalnız gereken kategoride sorma, yönetici ön onayı, tek kategori + çok değerli etiketler, konum ve etiketle arama, fotoğraf
 - QR / PIN ile teslim, güvenli buluşma noktası önerisi, "gelmedi" bildirimi, mesajlaşma
 - Bağış puanı, 9 rozet, karşılıklı puanlama, haftalık kota, şikâyet
 - Yönetim: onay kuyruğu, kullanıcı, kategori, güvenli nokta, istatistik, değiştirilemez denetim kaydı
+- Sunucu: otomatik güncelleme (yedek, test, geri dönüş), yalnız sunucudan açılan bakım paneli, sunucu ve uygulama hata raporları
 
 ## Emeği geçenler
 

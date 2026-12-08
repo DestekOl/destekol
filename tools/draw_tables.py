@@ -89,7 +89,7 @@ MEANING = {
         "given_count": "Verdiği adet (tetikleyici)",
         "received_count": "Aldığı adet (tetikleyici)", "points": "Bağış puanı (tetikleyici)",
         "kvkk_accepted_at": "KVKK onay zamanı", "created_at": "Kayıt zamanı", "first_name": "Ad", "last_name": "Soyad",
-        "email": "E-posta", "id": "Kimlik numarası",
+        "email": "E-posta", "id": "Kimlik numarası", "avatar_path": "Profil resmi dosyası",
     },
     "listings": {
         "id": "Kimlik numarası", "owner_id": "İlan sahibi", "kind": "Bağış / ihtiyaç", "category_id": "Kategori", "title": "Başlık",
@@ -98,6 +98,7 @@ MEANING = {
         "latitude": "Enlem (kopya)", "longitude": "Boylam (kopya)", "photo_path": "Fotoğraf dosyası", "review_status": "Yönetici onayı",
         "review_note": "Onay / ret notu", "reviewed_by": "Onaylayan yönetici", "reviewed_at": "Onay zamanı", "status": "Yaşam durumu",
         "status_reason": "Kaldırma gerekçesi", "expires_at": "Bitiş zamanı", "created_at": "Açılış zamanı", "updated_at": "Son değişiklik",
+        "unlimited": "Sınırsız bağış (yalnız OFFER)",
     },
     "reports": {
         "id": "Kimlik numarası", "reporter_id": "Şikâyet eden", "target_type": "Hedef türü", "target_id": "Hedefin numarası",
