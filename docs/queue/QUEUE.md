@@ -15,9 +15,9 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 | [Q7](#q7) | Flutter client for desktop, Android and web | verified | 2026-12-01 |
 | [Q8](#q8) | Leave no fake data in the database | verified | 2026-12-01 |
 | [Q9](#q9) | Move user verification data to its own table | verified | 2026-12-01 |
-| [Q10](#q10) | Publish the whole project to the organization as `destekol` | in-progress | 2026-12-01 |
+| [Q10](#q10) | Publish the whole project to the organization as `destekol` | verified | 2026-12-01 |
 | [Q11](#q11) | Hide the server address from normal users | verified | 2026-12-01 |
-| [Q12](#q12) | Host on GitHub and attach the domain | superseded by Q13 | 2026-12-01 |
+| [Q12](#q12) | Host on GitHub and attach the domain | closed (superseded by Q13) | 2026-12-01 |
 | [Q13](#q13) | Host on the own computer through Cloudflare Tunnel | verified | 2026-12-01 |
 | [Q16](#q16) | More icons in the category icon picker | verified | 2026-12-05 |
 | [Q17](#q17) | Quantity stepper value editable by typing | verified | 2026-12-05 |
@@ -25,11 +25,11 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 | [Q19](#q19) | Own public profile shows "user not found" | verified | 2026-12-05 |
 | [Q20](#q20) | Profile picture upload | done | 2026-12-05 |
 | [Q21](#q21) | Remove the "coming soon" chips (scholarship, sapling) | verified | 2026-12-05 |
-| [Q22](#q22) | Listing photos missing in the installed Android web app | reopened: cause not found, only CORS hardening | 2026-12-05 |
+| [Q22](#q22) | Listing photos missing in the installed Android web app | closed by user (2026-12-09), cause not confirmed | 2026-12-05 |
 | [Q23](#q23) | "Unlimited" option in the quantity setting | done | 2026-12-05 |
-| [Q24](#q24) | Scheduled self-update of the server from GitHub | done (server run pending) | 2026-12-05 |
-| [Q25](#q25) | Local-only maintenance panel (roles, update, backups) | done (server run pending) | 2026-12-05 |
-| [Q26](#q26) | Diagnostics and error reporting on the server | done (awaits deploy to produce Q22 evidence) | 2026-12-05 |
+| [Q24](#q24) | Scheduled self-update of the server from GitHub | closed by user (2026-12-09) | 2026-12-05 |
+| [Q25](#q25) | Local-only maintenance panel (roles, update, backups) | closed by user (2026-12-09) | 2026-12-05 |
+| [Q26](#q26) | Diagnostics and error reporting on the server | closed by user (2026-12-09) | 2026-12-05 |
 | [Q27](#q27) | Ship the built web app in the repository | verified | 2026-12-06 |
 | [Q28](#q28) | Navigation icon micro-animations | done | 2026-12-06 |
 | [Q30](#q30) | Admin-editable weekly limits per account type and action | done | 2026-12-09 |
@@ -110,6 +110,10 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 > tüm projeyi organizasyondaki destekol altına direkt destekol olarak yükleyebilirmiyiz
 
 - Checked: org `DestekOl`, member with repo creation right; `DestekOl/destekol` does not exist, `DestekOl/destekol.com.tr` is empty and public. User: decide later. `DestekOl/destekol.com.tr` asked about on 2026-12-01: read-only for this account, owner TayyipCitil must grant write.
+
+- Closed (2026-12-09): code lives in `DestekOl/destekol` (remote `origin`, main tracks it). User:
+
+> Hepsi sorunsuz kapat commitle
 
 ### Q11
 
@@ -215,6 +219,10 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 
 - Update (2026-12-05): nginx hypothesis ruled out. `/etc/nginx/sites-enabled/` holds only the stock default site (port 80, root /var/www/html, no proxy, no destekol block), so nginx is not in front of the API; Cloudflare tunnel most likely points straight at uvicorn. Next evidence needed: cloudflared ingress config, the API service unit/logs for photo upload requests from the phone, and the uploads folder listing.
 
+- Closed by user (2026-12-09), no new evidence; the CORS fix and Q26 reports stay in place. If photos go missing again, open a new item and start from `client-errors.log` / `python -m tools.diagnose`. User:
+
+> Hepsi sorunsuz kapat commitle
+
 ### Q23
 
 > sınırsız adet ayarlamada olsun
@@ -237,6 +245,10 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 - Evidence: `tests/tools/test_updater.py` (temp bare repo + clone, stubbed restart, local health server, no network): 10 passed (check up-to-date/ahead + CLI exit 0/10, no-op, success path, failing tests roll back without restart, failing health after a new migration restores DB and restarts twice, failing health without migration keeps DB, lock -> busy, dirty checkout refused, WEB_BUILD auto without flutter warns and keeps old web, always without flutter rolls back). `python -m pytest -q` 171 passed. `bash -n deploy/linux/install.sh` OK; template rendering checked in Git Bash with `&`, `|` and spaces in values.
 - Not verified: a real run on the Ubuntu server (systemd units, sudoers, `systemd-analyze calendar`, deploy key fetch, real restart/health). The user must: add a read-only deploy key and switch `origin` to SSH, `pip install -r requirements-dev.txt`, copy and fill `deploy/update.env` (SERVICE_NAME, API_PORT/HEALTH_URL, DATABASE_PATH/UPLOAD_DIR must match the API), run `sudo bash deploy/linux/install.sh`, then `python -m tools.updater check` and `apply`.
 
+- Closed by user (2026-12-09); the run on the real server (deploy key, `update.env`, `install.sh`) was not observed here. User:
+
+> Hepsi sorunsuz kapat commitle
+
 ### Q25
 
 > mini local sunucu için ağa çıkmayan yetkilendirme update bakım panelide lazım kodla admin vermek profesyonel değil
@@ -248,6 +260,10 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 - Evidence: `tests/maintenance/test_panel.py` (23 tests): remote client and foreign Host refused, each forwarding header refused even from loopback, unauthenticated redirect, no-password instructions, wrong password rate-limited (even correct password locked), cookie flags and idle timeout, CSRF missing/wrong -> 403, grant/revoke with audit rows, confirmation field required, last admin kept, update page with stubbed updater (check/apply/history) and no double start, status page renders diagnose and escaped logs, backup + restore (wrong typed name does nothing, safety backup taken, DB content restored), unknown backup names 404, public API app has no panel routes, non-loopback bind refused, password file holds only a hash. `python -m pytest -q` 194 passed (171 + 23). `bash -n deploy/linux/install.sh` OK. Live run on a temp DB: `GET /login` 200 on 127.0.0.1:8099, with `X-Forwarded-For` 403, with `CF-Ray` 403, `/users` unauthenticated 303; `MAINTENANCE_HOST=0.0.0.0` exits with an error; server stopped afterwards.
 - Not verified: on the real Ubuntu server (systemd unit install, `ssh -L` access from the user's machine, 0600 mode on Linux, real restart/health during a restore, a real `apply` from the panel); browser look of the pages was not checked visually; the panel keeps old code after an update until `sudo systemctl restart destekol-maintenance`; backup names have one-second resolution, so a restore started within the same second as the last backup fails safely (nothing restored) and can be retried.
 
+- Closed by user (2026-12-09); systemd unit/`ssh -L` use on the real server not observed here. User:
+
+> Hepsi sorunsuz kapat commitle
+
 ### Q26
 
 > sen raporlama yapısını vb kur githuba commitleyelim o yeni sürümü nasıl çekecekse çeksin oradan devam ederiz herşeyi bitir commitle
@@ -257,6 +273,10 @@ Project: Destekol-Backend · Archive: [SUMMARY](SUMMARY.md) · Window: last 50 i
 - Change: server: `api/core/logs.py` (rotating `server.log`, `error.log` WARNING+, `client-errors.log` JSON lines, plus stdout; `LOG_DIR` setting, default `<database dir>/logs`; ASGI request-line middleware with method/path/status/ms/bytes/ip/UA, `clen`+`ctype` and error detail for multipart and `/uploads`; 5xx and unhandled exceptions ERROR, upload/`/uploads` 4xx WARNING; no query strings, headers, bodies or file contents; address is `scope.client`, i.e. the same uvicorn `--proxy-headers` result `deps.py` uses, `CF-Connecting-IP`/raw XFF not read); `POST /api/v1/client-errors` (`api/routers/diagnostics.py`, `api/schemas/diagnostics.py`, 204, optional token -> user id, invalid token ignored, 16 KB body cap via `BodyLimitMiddleware` 413, field caps 422, per-IP `FailureLimiter` 20/min -> 429); `tools/diagnose.py` (`collect/render`, `--json`, `--tail`; version, git commit/branch/dirty, Python, paths, applied/pending migrations, listing photos vs files on disk with first 20 missing, avatars, upload size, disk free, tails of error/client-error logs; read-only DB). App: `lib/core/error_reporter.dart` (+ `display_mode_web.dart`/`display_mode_stub.dart` via `dart:js_interop`, no new dependency) hooks `FlutterError.onError`/`PlatformDispatcher.onError`, network failures in `ApiClient._run`, and the `Image.network` error builders for avatars and listing photos in `widgets/common.dart`; once per key per session, max 30, queued 1/s, query stripped, never throws; reports `display_mode` standalone/browser. Docs: `deploy/README.md` "Sorun giderme / Raporlar" (Q22 commands), `docs/API.md` row, `docs/openapi.json` and `db/schema.sql` regenerated (schema diff is mostly from other queue items' migrations 0009-0011).
 - Evidence: `tests/api/test_reports.py` (12 tests: request line fields, no secrets/query/file content in logs, upload WARNING with clen/ctype, missing `/uploads` file WARNING, unhandled exception ERROR with trace, client error accepted as JSON line, user id from valid token only, unknown kind/oversized field/body rejected, rate limited per IP, no log-line forging, diagnose counts/missing files/migrations/JSON, diagnose with no DB/logs); `tests/api/test_accounts.py` public-route list gained `POST /client-errors`; `python -m pytest -q` 171 passed (with the other items' work in the tree); `flutter analyze` no issues; `flutter test test/app_test.dart test/quantity_field_test.dart test/error_reporter_test.dart` pass; `python -m tools.diagnose` runs on the dev data.
 - Not verified: the `dart:js_interop` web branch was analyzed but not run in a browser (no web build/serve done); real Android install and real production log paths/service name (`journalctl -u destekol` name is a guess); log rotation under load. Q22 stays open: deploy, reproduce on the phone, then read `client-errors.log` / `tools.diagnose`.
+
+- Closed by user (2026-12-09); production log paths not observed here. User:
+
+> Hepsi sorunsuz kapat commitle
 
 ### Q27
 
