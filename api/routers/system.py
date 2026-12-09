@@ -11,7 +11,7 @@ from fastapi import APIRouter
 from api.config import catalog
 from api.routers.deps import CtxDep
 from api.schemas.listings import CategoryOut
-from api.services import categories
+from api.services import categories, quota
 
 # Bütün yollar belgede "system" grubunda görünür.
 router = APIRouter(tags=["system"])
@@ -42,8 +42,8 @@ def meta(ctx: CtxDep) -> dict[str, Any]:
         "rules": {
             "review_required": s.review_required,
             "required_verifications": s.required_verifications,
-            "weekly_quota_basic": s.weekly_quota_basic,
-            "weekly_quota_identity": s.weekly_quota_identity,
+            "weekly_quota": quota.limit_matrix(ctx),
+            "quota_identity_bonus": quota.identity_bonus(ctx),
             "quota_window_days": s.quota_window_days,
             "edu_suffixes": s.edu_suffixes,
             "code_length": s.code_length,

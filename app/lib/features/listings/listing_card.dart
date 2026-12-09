@@ -141,7 +141,9 @@ class _Info extends StatelessWidget {
           children: [
             Avatar(listing.owner.name, size: 18, organization: listing.owner.isOrganization, path: listing.owner.avatarPath),
             const SizedBox(width: 6),
-            Expanded(child: Text(listing.owner.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
+            Flexible(child: Text(listing.owner.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
+            if (listing.owner.isAdmin) ...[const SizedBox(width: 4), const AdminBadge(compact: true)],
+            const Spacer(),
           ],
         ),
         Row(

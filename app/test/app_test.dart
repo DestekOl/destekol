@@ -32,7 +32,7 @@ const _listing = {
   'review_status': 'APPROVED', 'review_note': null, 'status': 'ACTIVE', 'status_reason': null,
   'expires_at': '2027-01-01T00:00:00Z', 'created_at': '2026-12-01T00:00:00Z', 'is_mine': false,
   'owner': {'id': 2, 'account_type': 'ORGANIZATION', 'display_name': 'Örnek Yardım Derneği', 'identity_verified': true,
-            'edu_verified': false, 'points': 10, 'avatar_url': null},
+            'edu_verified': false, 'points': 10, 'avatar_url': null, 'is_admin': false},
 };
 
 Future<void> _open(WidgetTester tester, Size size, {bool offline = false}) async {

@@ -62,7 +62,7 @@ def listing_state(conn, listing):
 def test_migrations_run_once_and_detect_edits(tmp_path, monkeypatch):
     """Göçler bir kez uygulanır, ikinci çalıştırma bir şey yapmaz. Uygulanmış göçün dosyası değişirse (sağlama toplamı) hata verir."""
     path = tmp_path / "a.db"
-    assert len(m.migrate(path)) == 11
+    assert len(m.migrate(path)) == 13
     assert m.migrate(path) == []
     conn = m.open_connection(path)
     conn.execute("UPDATE schema_migrations SET checksum = 'x' WHERE version = '0001_users'")
@@ -347,7 +347,7 @@ def test_condition_flag_migration_keeps_existing_data(tmp_path, monkeypatch):
                  " 'Eski ilan', 'GOOD', 1, 'Ankara', 'Cankaya', 39.9, 32.8, ?)", (FUTURE,))
     conn.close()
     monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
-    assert m.migrate(latest) == ["0009_category_condition", "0010_user_avatar", "0011_unlimited_quantity"]
+    assert m.migrate(latest) == ["0009_category_condition", "0010_user_avatar", "0011_unlimited_quantity", "0012_quota_limits", "0013_owner_role"]
     conn = m.open_connection(latest)
     assert conn.execute("SELECT title, condition FROM v_listings").fetchall()[0][:] == ("Eski ilan", "GOOD")
     flags = dict(conn.execute("SELECT code, uses_condition FROM categories").fetchall())
@@ -373,7 +373,7 @@ def test_avatar_migration_keeps_existing_data_and_exposes_the_column(tmp_path, m
                  " 'Eski ilan', 'GOOD', 1, 'Ankara', 'Cankaya', 39.9, 32.8, ?)", (FUTURE,))
     conn.close()
     monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
-    assert m.migrate(latest) == ["0010_user_avatar", "0011_unlimited_quantity"]
+    assert m.migrate(latest) == ["0010_user_avatar", "0011_unlimited_quantity", "0012_quota_limits", "0013_owner_role"]
     conn = m.open_connection(latest)
     assert conn.execute("SELECT first_name, avatar_path FROM v_users").fetchall()[0][:] == ("A", None)
     row = conn.execute("SELECT title, condition, uses_condition, owner_avatar_path FROM v_listings").fetchall()[0]
@@ -403,7 +403,7 @@ def test_unlimited_migration_keeps_existing_data_and_stops_stock_changes(tmp_pat
                  " 'APPROVED')", (FUTURE,))
     conn.close()
     monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
-    assert m.migrate(latest) == ["0011_unlimited_quantity"]
+    assert m.migrate(latest) == ["0011_unlimited_quantity", "0012_quota_limits", "0013_owner_role"]
     conn = m.open_connection(latest)
     assert conn.execute("SELECT title, total_quantity, unlimited FROM v_listings").fetchall()[0][:] == ("Eski ilan", 5, 0)
     conn.execute("INSERT INTO listings (owner_id, kind, category_id, title, total_quantity, remaining_quantity, unlimited,"
@@ -421,4 +421,40 @@ def test_unlimited_migration_keeps_existing_data_and_stops_stock_changes(tmp_pat
                      " unlimited, city, district, latitude, longitude, expires_at) VALUES (1, 'NEED',"
                      " (SELECT id FROM categories WHERE code = 'BOOK'), 'Ihtiyac', 1, 1, 1, 'A', 'B', 39.9, 32.8, ?)",
                      (FUTURE,))
+    conn.close()
+
+
+def test_quota_limits_migration_keeps_usage_and_seeds_old_behaviour(tmp_path, monkeypatch):
+    """0012 canlı veritabanına uygulanır: eski kota kullanımları korunur, bağış kullanımı yeni neden olarak eklenebilir, tohum eski davranıştır."""
+    old = tmp_path / "migrations_0001_0011"
+    old.mkdir()
+    for path in sorted(m.MIGRATIONS_DIR.glob("*.sql")):
+        if path.stem < "0012":
+            (old / path.name).write_bytes(path.read_bytes())
+    live, latest = m.MIGRATIONS_DIR, tmp_path / "live.db"
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", old)
+    m.migrate(latest)
+    conn = m.open_connection(latest)
+    conn.execute("INSERT INTO users (id, first_name, last_name, email, password_hash, kvkk_accepted_at)"
+                 " VALUES (1, 'A', 'B', 'a@example.com', 'x', ?)", (PAST,))
+    conn.execute("INSERT INTO quota_uses (user_id, reason, ref_id) VALUES (1, 'NEED_LISTING', 7)")
+    conn.close()
+    monkeypatch.setattr(m, "MIGRATIONS_DIR", live)
+    assert m.migrate(latest) == ["0012_quota_limits", "0013_owner_role"]
+    conn = m.open_connection(latest)
+    assert conn.execute("SELECT user_id, reason, ref_id FROM quota_uses").fetchall()[0][:] == (1, "NEED_LISTING", 7)
+    conn.execute("INSERT INTO quota_uses (user_id, reason, ref_id) VALUES (1, 'OFFER_LISTING', 7)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO quota_uses (user_id, reason, ref_id) VALUES (1, 'OFFER_LISTING', 7)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO quota_uses (user_id, reason, ref_id) VALUES (1, 'OTHER', 8)")
+    seed = {(r[0], r[1]): r[2] for r in conn.execute("SELECT account_type, action, weekly_limit FROM quota_limits")}
+    assert seed == {("INDIVIDUAL", "REQUEST"): 3, ("ORGANIZATION", "REQUEST"): 3,
+                    ("INDIVIDUAL", "DONATION"): None, ("ORGANIZATION", "DONATION"): None}
+    assert conn.execute("SELECT bonus FROM quota_identity_bonus").fetchone()[0] == 3
+    for bad in ("UPDATE quota_limits SET weekly_limit = -1", "UPDATE quota_limits SET weekly_limit = 1001",
+                "UPDATE quota_identity_bonus SET bonus = -1", "INSERT INTO quota_identity_bonus (id, bonus) VALUES (2, 1)"):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(bad)
+    assert conn.execute("SELECT owner_role FROM v_listings").fetchall() == []
     conn.close()

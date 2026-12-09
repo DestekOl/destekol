@@ -15,7 +15,7 @@ import 'listing_card.dart';
 class MinePage extends StatelessWidget {
   const MinePage({super.key});
 
-  Future<(List<Listing>, Quota)> _load(AppState state) async =>
+  Future<(List<Listing>, QuotaState)> _load(AppState state) async =>
       (await state.listings.mine(), await state.listings.quota());
 
   @override
@@ -34,9 +34,17 @@ class MinePage extends StatelessWidget {
             onRefresh: reload,
             children: [
               Text(
-                S.quotaLeft(quota.remaining, quota.limit, quota.days),
+                quota.request.unlimited
+                    ? S.quotaUnlimited(S.actionRequest)
+                    : S.quotaLeft(S.actionRequest, quota.request.remaining!, quota.request.limit!, quota.request.days),
                 style: TextStyle(color: context.tones.muted),
               ),
+              // Bağış hakkı yalnız sınırlıysa gösterilir (varsayılan sınırsızdır, sayaç gürültü olur).
+              if (!quota.donation.unlimited)
+                Text(
+                  S.quotaLeft(S.actionDonation, quota.donation.remaining!, quota.donation.limit!, quota.donation.days),
+                  style: TextStyle(color: context.tones.muted),
+                ),
               const SizedBox(height: 16),
               if (items.isEmpty)
                 EmptyState(

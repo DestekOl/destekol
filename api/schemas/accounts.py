@@ -226,6 +226,8 @@ class PublicUserOut(BaseModel):
     phone_verified: bool
     edu_verified: bool
     identity_verified: bool
+    # Yönetici rozeti ("Yönetici") için.
+    is_admin: bool
     points: int
     member_since: datetime
 
@@ -235,7 +237,7 @@ class PublicUserOut(BaseModel):
         return cls(id=user["id"], account_type=user["account_type"], display_name=display_name(user), avatar_url=photo_url(user["avatar_path"]),
                    email_verified=is_verified(user, "email"), phone_verified=is_verified(user, "phone"),
                    edu_verified=is_verified(user, "edu"), identity_verified=is_verified(user, "identity"),
-                   points=user["points"], member_since=user["created_at"])
+                   is_admin=user["role"] == "ADMIN", points=user["points"], member_since=user["created_at"])
 
 
 # --- yönetici ---
@@ -273,6 +275,12 @@ class IdentityReviewIn(BaseModel):
 
     decision: Literal["APPROVE", "REJECT"]
     note: str | None = Field(default=None, max_length=300)
+
+
+class RoleChangeIn(BaseModel):
+    """Yöneticinin başka bir kullanıcıya ADMIN verme (ADMIN) veya alma (USER) isteği."""
+
+    role: Literal["USER", "ADMIN"]
 
 
 class StatusChangeIn(BaseModel):

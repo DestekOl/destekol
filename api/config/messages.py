@@ -50,6 +50,9 @@ ERRORS: dict[str, str] = {
     "address.title_taken": "Bu adla kayıtlı bir adresiniz var.",
     "user.not_found": "Kullanıcı bulunamadı.",
     "user.cannot_change_admin": "Yönetici hesabının durumu buradan değiştirilemez.",
+    "user.role_inactive": "Yalnızca etkin bir hesap yönetici yapılabilir.",
+    "user.role_last_admin": "Son etkin yönetici kaldırılamaz.",
+    "user.role_self_revoke": "Kendi yönetici yetkinizi kaldıramazsınız.",
 
     # Kategori
     "category.not_found": "Kategori bulunamadı.",
@@ -71,6 +74,7 @@ ERRORS: dict[str, str] = {
     "upload.too_large": "Fotoğraf en fazla {mb} MB olabilir.",
     "upload.not_image": "Yalnızca JPG, PNG veya WEBP fotoğraf yüklenebilir.",
     "quota.exceeded": "Haftalık başvuru hakkınız doldu. Kota, son {days} güne göre yenilenir.",
+    "quota.donation_exceeded": "Haftalık bağış ilanı hakkınız doldu. Kota, son {days} güne göre yenilenir.",
 
     # Talep (request.* anahtarlarının bir kısmı trigger tarafından fırlatılır)
     "request.not_found": "Talep bulunamadı.",

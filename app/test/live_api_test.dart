@@ -117,7 +117,7 @@ void main() {
     expect((await admin.admin.overview())['users'], isNotNull);
     expect(await admin.admin.categories(), isNotEmpty);
     expect(await admin.admin.safePoints(), isNotEmpty);
-    expect((await receiver.listings.quota()).remaining, lessThan(4));
+    expect((await receiver.listings.quota()).request.remaining!, lessThan(4));
 
     await expectLater(
       receiver.admin.audit(),

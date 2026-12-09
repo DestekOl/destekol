@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, Query, UploadFile
 
 from api.routers.deps import CtxDep, UserDep, VerifiedDep, ViewerDep
 from api.schemas.common import Kind, ListingStatus
-from api.schemas.listings import CategoryOut, ListingIn, ListingOut, ListingPage, ListingUpdate, QuotaOut, TagUse
+from api.schemas.listings import CategoryOut, ListingIn, ListingOut, ListingPage, ListingUpdate, QuotaStateOut, TagUse
 from api.services import categories, listings, photos, quota
 
 # Bütün yollar belgede "listings" grubunda görünür.
@@ -60,10 +60,10 @@ def mine(ctx: CtxDep, user: UserDep, status: ListingStatus | None = None):
     return listings.mine(ctx, user, status)
 
 
-@router.get("/quota", response_model=QuotaOut)
+@router.get("/quota", response_model=QuotaStateOut)
 def my_quota(ctx: CtxDep, user: UserDep):
-    """Haftalık başvuru kotası: kullanılan, kalan ve (doluysa) yenilenme zamanı."""
-    return quota.usage(ctx, user)
+    """Haftalık kota, işlem başına: bağış ve isteme için kullanılan, kalan (veya sınırsız) ve (doluysa) yenilenme zamanı."""
+    return quota.state(ctx, user)
 
 
 @router.get("/listings/{listing_id}", response_model=ListingOut)

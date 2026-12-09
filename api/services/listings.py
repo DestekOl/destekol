@@ -155,9 +155,8 @@ def create(ctx: Ctx, user: dict, data: ListingIn) -> ListingOut:
             address_id=address["id"], **{k: address[k] for k in ("city", "district", "latitude", "longitude")},
             expires_at=_expiry(ctx, category["perishable"], data.expires_at), **review_state(ctx))
         tags_repo.replace_for_listing(ctx.conn, listing_id, _pairs(ctx, data.tags))
-        # Bir şey istemek haftalık kotadan düşer, bir şey vermek hiçbir zaman düşmez.
-        if data.kind == "NEED":
-            quota.consume(ctx, user, "NEED_LISTING", listing_id)
+        # İlan açmak haftalık kotadan düşer: bağış ilanı bağış hakkından, ihtiyaç ilanı isteme hakkından.
+        quota.consume(ctx, user, "NEED_LISTING" if data.kind == "NEED" else "OFFER_LISTING", listing_id)
         audit.record(ctx, user["id"], "listing.created", listing_id=listing_id, kind=data.kind, category=data.category)
     return out(ctx, listing_id, user)
 

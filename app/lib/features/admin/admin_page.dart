@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/strings.dart';
 import 'catalog_tabs.dart';
+import 'limits_tab.dart';
 import 'moderation_tabs.dart';
 import 'overview_tab.dart';
 
@@ -17,6 +18,7 @@ class AdminPage extends StatelessWidget {
     (S.adminUsers, UsersTab()),
     (S.adminCategories, CategoriesTab()),
     (S.adminPoints, SafePointsTab()),
+    (S.adminLimits, LimitsTab()),
     (S.adminAudit, AuditTab()),
   ];
 

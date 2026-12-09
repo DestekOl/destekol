@@ -33,6 +33,7 @@ class Profile {
         identityVerified = (j['user'] as Json)['identity_verified'] as bool,
         eduVerified = (j['user'] as Json)['edu_verified'] as bool,
         points = (j['user'] as Json)['points'] as int,
+        isAdmin = (j['user'] as Json)['is_admin'] as bool,
         memberSince = parseTime((j['user'] as Json)['member_since'] as Object),
         average = ((j['rating'] as Json)['average'] as num?)?.toDouble(),
         ratingCount = (j['rating'] as Json)['count'] as int,
@@ -44,7 +45,7 @@ class Profile {
   final int id, points, ratingCount, given, received;
   final String name;
   final String? avatarPath;
-  final bool isOrganization, identityVerified, eduVerified;
+  final bool isOrganization, identityVerified, eduVerified, isAdmin;
   final DateTime memberSince;
   final double? average;
   final List<String> badges;

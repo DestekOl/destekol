@@ -8,10 +8,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from api.core.text import display_name, fold, squeeze
-from api.schemas.common import Condition, Kind, ListingStatus, Moment, ReviewStatus
+from api.schemas.common import AccountType, Condition, Kind, ListingStatus, Moment, ReviewStatus
 
 # Etiketler küçük harfe çevrilip kaydedilir: "Siyah" ile "siyah" aynı etikettir (Türkçe harflere duyarlı fold).
 TagText = Annotated[str, AfterValidator(lambda v: fold(squeeze(v))), Field(min_length=1)]
@@ -91,6 +91,8 @@ class OwnerOut(BaseModel):
     points: int
     # Profil resminin /uploads/... adresi; yoksa None (istemci baş harfleri gösterir).
     avatar_url: str | None
+    # Yönetici rozeti ("Yönetici") için.
+    is_admin: bool
 
 
 class ListingOut(BaseModel):
@@ -149,7 +151,7 @@ class ListingOut(BaseModel):
             owner=OwnerOut(id=owner["id"], account_type=owner["account_type"], display_name=display_name(owner),
                            identity_verified=owner["identity_status"] == "APPROVED",
                            edu_verified=owner["edu_verified_at"] is not None, points=owner["points"],
-                           avatar_url=photo_url(owner["avatar_path"])),
+                           avatar_url=photo_url(owner["avatar_path"]), is_admin=owner["role"] == "ADMIN"),
         )
 
 
@@ -179,10 +181,54 @@ class RemoveIn(BaseModel):
 
 
 class QuotaOut(BaseModel):
-    """Haftalık başvuru kotası durumu. next_slot_at: kota dolduysa bir hakkın ne zaman yenileneceği."""
+    """Bir işlemin haftalık kota durumu. limit ve remaining None ise işlem sınırsızdır (unlimited true).
+    next_slot_at: kota dolduysa bir hakkın ne zaman yenileneceği."""
 
     used: int
-    limit: int
-    remaining: int
+    limit: int | None
+    remaining: int | None
+    unlimited: bool
     window_days: int
     next_slot_at: datetime | None
+
+
+class QuotaStateOut(BaseModel):
+    """Kişinin işlem başına kotası: donation = bağış ilanı açmak, request = ihtiyaç ilanı açmak ve talep göndermek."""
+
+    donation: QuotaOut
+    request: QuotaOut
+
+
+QuotaAction = Literal["DONATION", "REQUEST"]
+# Üst sınır, yönetici yanlışlıkla çok büyük sayı yazmasın diye (veritabanındaki CHECK ile aynı).
+QUOTA_MAX = 1000
+
+
+class QuotaLimitCell(BaseModel):
+    """Limit matrisinin bir hücresi: hesap türü x işlem. weekly_limit None sınırsız, 0 kapalı demektir."""
+
+    account_type: AccountType
+    action: QuotaAction
+    weekly_limit: int | None = Field(ge=0, le=QUOTA_MAX)
+
+
+class QuotaLimitsOut(BaseModel):
+    """Yöneticiye gösterilen limit ayarları: dört hücre ve kimliği onaylı hesaba eklenen hak sayısı."""
+
+    limits: list[QuotaLimitCell]
+    identity_bonus: int
+
+
+class QuotaLimitsIn(BaseModel):
+    """Limit güncelleme gövdesi. Yalnız gönderilen hücreler değişir; identity_bonus gönderilmezse değişmez."""
+
+    limits: list[QuotaLimitCell] = Field(default_factory=list, max_length=4)
+    identity_bonus: int | None = Field(default=None, ge=0, le=QUOTA_MAX)
+
+    @model_validator(mode="after")
+    def _no_duplicates(self) -> "QuotaLimitsIn":
+        """Aynı hücre iki kez gönderilemez (hangisinin geçerli olduğu belirsiz kalır)."""
+        cells = [(c.account_type, c.action) for c in self.limits]
+        if len(set(cells)) != len(cells):
+            raise ValueError("duplicate cell")
+        return self

@@ -190,11 +190,11 @@ def test_uploads_are_readable_from_any_origin(world):
 
 
 def test_weekly_quota_limits_asking_not_giving(world):
-    """Haftalık kota yalnız ihtiyaç ilanını sınırlar, bağış ilanını sınırlamaz. Süre geçince hak yenilenir."""
+    """Haftalık kota ihtiyaç ilanını sınırlar, bağış ilanı varsayılan olarak sınırsızdır (0012 tohumu). Süre geçince hak yenilenir."""
     user = world.person()
-    for n in range(world.settings.weekly_quota_basic):
+    for n in range(3):
         world.listing(user, kind="NEED", title=f"İhtiyaç {n}")
-    assert user.get("/quota")["remaining"] == 0
+    assert user.get("/quota")["request"]["remaining"] == 0
     body = {"kind": "NEED", "category": "BOOK", "title": "Bir tane daha", "address_id": user.address_id}
     assert code_of(user.call("POST", "/listings", 429, json=body)) == "quota.exceeded"
     world.listing(user, title="Bağış serbest")

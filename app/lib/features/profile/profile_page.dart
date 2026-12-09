@@ -45,6 +45,7 @@ class ProfilePage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(me.displayName, style: context.text.headlineMedium),
+                    if (me.isAdmin) const Padding(padding: EdgeInsets.only(top: 4, bottom: 2), child: AdminBadge()),
                     Text(me.email, style: TextStyle(color: context.tones.muted)),
                   ],
                 ),

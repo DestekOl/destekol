@@ -19,5 +19,5 @@ class ListingApi {
       Listing(await _c.upload('/listings/$id/photo', 'photo', bytes) as Json);
   Future<List<Tag>> popularTags(String? category) async =>
       [for (final t in await _c.get('/tags', {'category': category}) as List) Tag.of(t as Json)];
-  Future<Quota> quota() async => Quota(await _c.get('/quota') as Json);
+  Future<QuotaState> quota() async => QuotaState(await _c.get('/quota') as Json);
 }

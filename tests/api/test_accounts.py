@@ -232,7 +232,7 @@ def test_identity_flow_never_stores_the_number(world):
     assert me["verification"]["identity"] == "REJECTED" and me["identity_note"] == "Okunmuyor"
     other.post("/identity", body)  # reddedilen numara yeniden serbesttir
     world.admin.post(f"/admin/identity/{other.id}/review", {"decision": "APPROVE"})
-    assert other.get("/quota")["limit"] == world.settings.weekly_quota_identity
+    assert other.get("/quota")["request"]["limit"] == 6
     assert "VERIFIED" in [b["code"] for b in other.get(f"/users/{other.id}/profile")["badges"]]
 
 

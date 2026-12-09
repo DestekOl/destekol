@@ -27,7 +27,8 @@ class Owner {
         identityVerified = j['identity_verified'] as bool,
         eduVerified = j['edu_verified'] as bool,
         points = j['points'] as int,
-        avatarPath = j['avatar_url'] as String?;
+        avatarPath = j['avatar_url'] as String?,
+        isAdmin = j['is_admin'] as bool;
 
   final int id, points;
   final String name;
@@ -35,6 +36,9 @@ class Owner {
   /// Profil resminin `/uploads/...` yolu; yoksa null (baş harfler gösterilir).
   final String? avatarPath;
   final bool isOrganization, identityVerified, eduVerified;
+
+  /// Yönetici rozeti gösterilir.
+  final bool isAdmin;
 }
 
 class Listing {
@@ -92,13 +96,39 @@ class ListingPage {
   final int total;
 }
 
+/// Bir işlemin (bağış veya isteme) haftalık kotası. [unlimited] ise sayaç yoktur ([remaining] ve [limit] null).
 class Quota {
   Quota(Json j)
-      : remaining = j['remaining'] as int,
-        limit = j['limit'] as int,
+      : unlimited = j['unlimited'] as bool,
+        remaining = j['remaining'] as int?,
+        limit = j['limit'] as int?,
         days = j['window_days'] as int;
 
-  final int remaining, limit, days;
+  final bool unlimited;
+  final int? remaining, limit;
+  final int days;
+}
+
+/// `GET /quota`: bağış ilanı açmak ve isteme (ihtiyaç ilanı, talep) ayrı sayılır.
+class QuotaState {
+  QuotaState(Json j)
+      : donation = Quota(j['donation'] as Json),
+        request = Quota(j['request'] as Json);
+
+  final Quota donation, request;
+}
+
+/// Yönetici limit ayarı: (hesap türü, işlem) -> haftalık hak (null sınırsız) ve kimlik onayı bonusu.
+class QuotaLimits {
+  QuotaLimits(Json j)
+      : cells = {
+          for (final c in j['limits'] as List)
+            ((c as Json)['account_type'] as String, c['action'] as String): c['weekly_limit'] as int?,
+        },
+        identityBonus = j['identity_bonus'] as int;
+
+  final Map<(String, String), int?> cells;
+  final int identityBonus;
 }
 
 /// Keşfet ekranının süzgeçleri; null olan alan sunucuya gönderilmez.

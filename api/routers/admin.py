@@ -9,12 +9,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, Query
 
 from api.routers.deps import AdminDep, CtxDep
-from api.schemas.accounts import AdminUserOut, IdentityReviewIn, StatusChangeIn
+from api.schemas.accounts import AdminUserOut, IdentityReviewIn, RoleChangeIn, StatusChangeIn
 from api.schemas.common import AccountStatus, IdentityStatus, ListingStatus, ReviewStatus
-from api.schemas.listings import CategoryIn, CategoryOut, ListingOut, RemoveIn, ReviewIn
+from api.schemas.listings import CategoryIn, CategoryOut, ListingOut, QuotaLimitsIn, QuotaLimitsOut, RemoveIn, ReviewIn
 from api.schemas.requests import SafePointIn, SafePointOut
 from api.schemas.trust import AuditOut, ReportOut, ReportResolveIn
-from api.services import audit, categories, identity, meetings, moderation, trust
+from api.services import audit, categories, identity, meetings, moderation, quota, roles, trust
 
 # prefix ve tags bütün yollara uygulanır: /api/v1/admin/... ve belgede "admin" grubu.
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -47,10 +47,30 @@ def set_user_status(user_id: int, data: StatusChangeIn, ctx: CtxDep, admin: Admi
     return identity.set_status(ctx, admin, user_id, data)
 
 
+@router.post("/users/{user_id}/role", response_model=AdminUserOut)
+def set_user_role(user_id: int, data: RoleChangeIn, ctx: CtxDep, admin: AdminDep):
+    """Kullanıcıya ADMIN verir (role=ADMIN) veya alır (role=USER). Son etkin yönetici ve kendi yetkin kaldırılamaz. Denetim kaydı tutulur."""
+    return roles.set_role(ctx, admin, user_id, data.role)
+
+
 @router.post("/identity/{user_id}/review", response_model=AdminUserOut)
 def review_identity(user_id: int, data: IdentityReviewIn, ctx: CtxDep, admin: AdminDep):
     """Bekleyen kimlik başvurusunu onaylar veya reddeder. Onay kotayı artırır ve rozet kazandırır."""
     return identity.review(ctx, admin, user_id, data)
+
+
+# --- haftalık limitler ---
+
+@router.get("/quota-limits", response_model=QuotaLimitsOut)
+def quota_limits(ctx: CtxDep, admin: AdminDep):
+    """Haftalık limit matrisi (hesap türü x bağış/isteme; boş değer sınırsız) ve kimlik onayı bonusu."""
+    return quota.settings_view(ctx)
+
+
+@router.put("/quota-limits", response_model=QuotaLimitsOut)
+def update_quota_limits(data: QuotaLimitsIn, ctx: CtxDep, admin: AdminDep):
+    """Gönderilen limit hücrelerini ve kimlik bonusunu günceller (0 kapalı, boş sınırsız). Denetim kaydı tutulur."""
+    return quota.update_settings(ctx, admin, data)
 
 
 # --- ilanlar ---

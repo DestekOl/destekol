@@ -27,7 +27,7 @@ Erişim: **H** herkes, **O** oturum, **D** doğrulanmış oturum, **Y** yönetic
 | `GET /categories`, `GET /tags` | H | Kategoriler; popüler etiketler |
 | `GET /listings` | H | Arama: `kind category city q tag lat lon radius_km owner_id limit offset` |
 | `GET /listings/{id}` | H | Onaysız ilanı yalnız sahibi ve yönetici görür |
-| `GET /listings/mine`, `GET /quota` | O | İlanlarım, kalan hak |
+| `GET /listings/mine`, `GET /quota` | O | İlanlarım; kota işlem başına: `donation` (bağış ilanı) ve `request` (ihtiyaç ilanı + talep), her biri `used/limit/remaining/unlimited` (sınırsızda `limit` ve `remaining` boş) |
 | `POST /listings` | D | Yönetici onayına düşer. `unlimited: true` sınırsız adet (yalnız `OFFER`, ihtiyaçta 422); `quantity` yok sayılır, çıktıda `unlimited` döner |
 | `PATCH /listings/{id}`, `POST .../close`, `POST .../photo` | O | İçerik değişirse yeniden onay |
 | `POST /listings/{id}/requests` | D | Adetli talep / destek teklifi |
@@ -45,6 +45,8 @@ Erişim: **H** herkes, **O** oturum, **D** doğrulanmış oturum, **Y** yönetic
 | `GET /notifications`, `/unread-count`, `POST /{id}/read`, `/read-all` | O | Bildirimler |
 | `GET /admin/overview`, `/admin/audit` | Y | İstatistik, denetim kaydı |
 | `GET /admin/users`, `POST /admin/users/{id}/status` | Y | Arama, askıya alma |
+| `POST /admin/users/{id}/role` | Y | `{"role": "ADMIN"\|"USER"}`: yönetici verme/alma. Son etkin yönetici ve kendi yetkin kaldırılamaz, denetim satırı `user.role_granted` / `user.role_revoked` (`actor_id` işlemi yapan yönetici) |
+| `GET PUT /admin/quota-limits` | Y | Haftalık limit matrisi (hesap türü x `DONATION`/`REQUEST`; `weekly_limit` boş = sınırsız, 0 = kapalı, en çok 1000) ve `identity_bonus`. Değişiklik `quota.limits_changed` olarak denetlenir |
 | `POST /admin/identity/{id}/review` | Y | Kimlik onayı |
 | `GET /admin/listings`, `POST .../{id}/review`, `.../{id}/remove` | Y | Ön onay kuyruğu, kaldırma |
 | `GET POST /admin/categories`, `PUT /{id}` | Y | Kategoriler (`uses_condition=false` ise o kategorideki ilanda `condition` hep `null`: gönderilen değer yok sayılır) |

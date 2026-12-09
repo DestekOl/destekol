@@ -230,19 +230,6 @@ CREATE TABLE listing_tags (
     PRIMARY KEY (listing_id, tag_id)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE quota_uses (
-    id         INTEGER PRIMARY KEY,
-    user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    -- Hakkın neye harcandığı: ihtiyaç ilanı açmaya veya talep göndermeye.
-    reason     TEXT NOT NULL CHECK (reason IN ('NEED_LISTING', 'REQUEST')),
-    -- Harcamanın bağlı olduğu kaydın numarası (ilan veya talep id'si). Yabancı anahtar değildir, çünkü reason'a göre
-    -- iki farklı tabloyu gösterir.
-    ref_id     INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    -- Aynı kayıt için hak iki kez düşülemez (tekrarlanan istek veya hata durumunda çifte sayım olmasın).
-    UNIQUE (reason, ref_id)
-) STRICT;
-
 CREATE TABLE requests (
     id            INTEGER PRIMARY KEY,
     -- Talep edilen ilan. RESTRICT: talebi olan ilan silinemez.
@@ -420,6 +407,30 @@ CREATE TABLE audit_logs (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
 
+CREATE TABLE quota_limits (
+    account_type TEXT NOT NULL CHECK (account_type IN ('INDIVIDUAL', 'ORGANIZATION')),
+    action       TEXT NOT NULL CHECK (action IN ('DONATION', 'REQUEST')),
+    weekly_limit INTEGER CHECK (weekly_limit IS NULL OR weekly_limit BETWEEN 0 AND 1000),
+    updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (account_type, action)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quota_identity_bonus (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    bonus      INTEGER NOT NULL CHECK (bonus BETWEEN 0 AND 1000),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+) STRICT;
+
+CREATE TABLE "quota_uses" (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Hakkın neye harcandığı: ihtiyaç ilanı (NEED_LISTING) ve talep (REQUEST) "isteme", bağış ilanı (OFFER_LISTING) "bağış" sayılır.
+    reason     TEXT NOT NULL CHECK (reason IN ('NEED_LISTING', 'REQUEST', 'OFFER_LISTING')),
+    ref_id     INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (reason, ref_id)
+) STRICT;
+
 CREATE UNIQUE INDEX uq_identity_open ON identity_applications (user_id) WHERE status <> 'REJECTED';
 
 CREATE INDEX ix_identity_user ON identity_applications (user_id, id);
@@ -442,8 +453,6 @@ CREATE INDEX ix_listings_expiry ON listings (status, expires_at);
 
 CREATE INDEX ix_listing_tags_tag ON listing_tags (tag_id, listing_id);
 
-CREATE INDEX ix_quota_uses_window ON quota_uses (user_id, created_at);
-
 CREATE UNIQUE INDEX uq_requests_open ON requests (listing_id, requester_id)
     WHERE status IN ('PENDING', 'APPROVED');
 
@@ -464,6 +473,8 @@ CREATE INDEX ix_reports_subject ON reports (subject_user_id, status);
 CREATE INDEX ix_notifications_inbox ON notifications (user_id, read_at);
 
 CREATE INDEX ix_audit_logs_action ON audit_logs (action, id);
+
+CREATE INDEX ix_quota_uses_window ON quota_uses (user_id, created_at);
 
 CREATE VIEW v_requests AS
 -- v_requests: talep satırı artı ilan bilgisi ve türetilen taraflar.
@@ -523,27 +534,6 @@ FROM (SELECT u.id AS user_id, u.given_count, u.received_count,
       FROM users u)
 WHERE given_count <> real_given OR received_count <> real_received;
 
-CREATE VIEW v_listings AS
--- v_listings: ilan satırı artı kategori adı ve sahibin herkese açık özet bilgisi.
--- İlan akışı, ilan ayrıntısı ve yönetici listeleri tek JOIN yazmadan bu görünümden okur. Sahibin yalnız
--- herkese açık alanları (ad, doğrulama durumu, puan, profil resmi) çekilir, e-posta ve telefon gibi özel alanlar yoktur.
-SELECT l.*,
-       c.code              AS category_code,
-       c.name              AS category_name,
-       c.perishable        AS perishable,
-       c.uses_condition    AS uses_condition,
-       u.account_type      AS owner_account_type,
-       u.organization_name AS owner_organization_name,
-       u.first_name        AS owner_first_name,
-       u.last_name         AS owner_last_name,
-       u.identity_status   AS owner_identity_status,
-       u.edu_verified_at   AS owner_edu_verified_at,
-       u.points            AS owner_points,
-       u.avatar_path       AS owner_avatar_path
-FROM listings l
-JOIN categories c ON c.id = l.category_id
-JOIN v_users u ON u.id = l.owner_id;
-
 CREATE VIEW v_stock_drift AS
 -- v_stock_drift: ilan stoğunun talep kayıtlarıyla uyuşmadığı ilanlar. Her zaman BOŞ olmalıdır.
 -- Kural: kalan adet = ilk adet eksi onaylı veya teslim edilmiş taleplerin toplamı. Örnek: 5 adetlik ilanda Ayşe 3 adet,
@@ -556,6 +546,28 @@ FROM (SELECT l.id AS listing_id, l.total_quantity, l.remaining_quantity,
       FROM listings l
       WHERE l.unlimited = 0)
 WHERE remaining_quantity <> total_quantity - reserved;
+
+CREATE VIEW v_listings AS
+-- v_listings: ilan satırı artı kategori adı ve sahibin herkese açık özet bilgisi.
+-- İlan akışı, ilan ayrıntısı ve yönetici listeleri tek JOIN yazmadan bu görünümden okur. Sahibin yalnız
+-- herkese açık alanları (ad, doğrulama durumu, puan, profil resmi, rol) çekilir, e-posta ve telefon gibi özel alanlar yoktur.
+SELECT l.*,
+       c.code              AS category_code,
+       c.name              AS category_name,
+       c.perishable        AS perishable,
+       c.uses_condition    AS uses_condition,
+       u.account_type      AS owner_account_type,
+       u.organization_name AS owner_organization_name,
+       u.first_name        AS owner_first_name,
+       u.last_name         AS owner_last_name,
+       u.identity_status   AS owner_identity_status,
+       u.edu_verified_at   AS owner_edu_verified_at,
+       u.points            AS owner_points,
+       u.avatar_path       AS owner_avatar_path,
+       u.role              AS owner_role
+FROM listings l
+JOIN categories c ON c.id = l.category_id
+JOIN v_users u ON u.id = l.owner_id;
 
 CREATE TRIGGER trg_requests_insert_guard
 BEFORE INSERT ON requests

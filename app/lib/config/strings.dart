@@ -123,7 +123,11 @@ abstract final class S {
   static const myListings = 'İlanlarım';
   static const noMine = 'Henüz ilanınız yok.';
   static const noMineHint = 'Kullanmadığınız bir eşyayla başlayın.';
-  static String quotaLeft(int left, int limit, int days) => 'Son $days günde $limit başvuru hakkından $left kaldı';
+  static String quotaLeft(String action, int left, int limit, int days) =>
+      'Son $days günde $limit $action hakkından $left kaldı';
+  static String quotaUnlimited(String action) => 'Haftalık $action hakkı: sınırsız';
+  static const actionDonation = 'bağış';
+  static const actionRequest = 'isteme';
   static const pickCategory = 'Bir kategori seçin.';
   static const pickAddressFirst = 'Bir teslim adresi seçin.';
   static const addressNeeded = 'İlan vermek için önce bir adres ekleyin.';
@@ -297,6 +301,21 @@ abstract final class S {
   static const adminCategories = 'Kategoriler';
   static const adminPoints = 'Güvenli noktalar';
   static const adminAudit = 'Denetim';
+  static const adminLimits = 'Limitler';
+  static const limitsHelp =
+      'Haftalık hak sayısı, kayan 7 günlük pencerede sayılır. 0 işlemi kapatır, "Sınırsız" sayaç tutmaz.';
+  static const accountPersonal = 'Kişisel';
+  static const accountCorporate = 'Kurumsal';
+  static const limitDonation = 'Bağış ilanı açma';
+  static const limitRequest = 'İsteme: ihtiyaç ilanı, talep';
+  static const identityBonus = 'Kimlik onayı bonusu';
+  static const identityBonusHelp = 'Kimliği onaylı hesabın sayılı limitine eklenir, sınırsız limiti değiştirmez.';
+  static const adminBadge = 'Yönetici';
+  static const grantAdmin = 'Yönetici yap';
+  static const revokeAdmin = 'Yöneticiliği kaldır';
+  static String grantAdminAsk(String name) =>
+      '$name tüm yönetim ekranlarına ve işlemlerine erişecek. Yönetici yapılsın mı?';
+  static String revokeAdminAsk(String name) => '$name artık yönetim ekranlarına erişemeyecek. Yetki kaldırılsın mı?';
   static const approveListing = 'Yayınla';
   static const removeListing = 'Kaldır';
   static const reason = 'Gerekçe';

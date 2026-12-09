@@ -161,13 +161,16 @@ PAGES = (
          "değiştirilemez.",
          (1600, 900),
          {"users": (800, 450), "reports": (1300, 450), "notifications": (300, 200), "audit_logs": (300, 700),
-          "point_rules": (800, 820)},
+          "point_rules": (800, 820), "quota_limits": (1300, 780), "quota_identity_bonus": (1300, 130)},
          {("ŞİKÂYET EDER", "users", "reports"): (1040, 330), ("HAKKINDADIR", "users", "reports"): (1040, 450),
           ("SONUÇLANDIRIR", "users", "reports"): (1040, 570), ("BİLDİRİLİR", "users", "notifications"): (560, 300),
           ("YAPAR", "users", "audit_logs"): (560, 600)},
-         {"reports": (-90, 90), "notifications": (100, 300), "audit_logs": (60, 260), "point_rules": (200, 340)},
+         {"reports": (-90, 90), "notifications": (100, 300), "audit_logs": (60, 260), "point_rules": (200, 340),
+          "quota_limits": (200, 340), "quota_identity_bonus": (20, 160)},
          {"reports": 130},
-         notes=((800, 880, "bağımsız varlık: teslim trigger'ı katsayıyı buradan okur"),)),
+         notes=((800, 880, "bağımsız varlık: teslim trigger'ı katsayıyı buradan okur"),
+                (1300, 880, "bağımsız varlık: haftalık kota limitleri (yönetici ayarlı)"),
+                (1300, 40, "bağımsız varlık: kimlik onayı bonusu"))),
 )
 
 

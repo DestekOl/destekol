@@ -219,7 +219,15 @@ class _OwnerCard extends StatelessWidget {
         child: ListTile(
           onTap: () => context.push('/user/${owner.id}'),
           leading: Avatar(owner.name, organization: owner.isOrganization, path: owner.avatarPath),
-          title: Text(owner.name, style: context.text.titleMedium),
+          title: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(owner.name, style: context.text.titleMedium),
+              if (owner.isAdmin) const AdminBadge(),
+            ],
+          ),
           subtitle: Text(
             [
               S.owner,

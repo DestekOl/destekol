@@ -67,11 +67,9 @@ class Settings:
     # Bunlar tamamlanmadan hesap gezebilir ama ilan açamaz, talep gönderemez.
     required_verifications: tuple[str, ...] = ("email", "phone")
 
-    # Haftalık kota: ihtiyaç ilanları ile eşya isteyen talepler birlikte sayılır, pencere kayan 7 gündür.
-    # Kimliği onaylı kişi daha yüksek kota alır (güvenilir hesap ödüllendirilir).
+    # Haftalık kota penceresi kayan 7 gündür. Limitlerin kendisi (hesap türü x işlem, kimlik bonusu) veritabanında durur
+    # ve yönetici ekranından değişir (quota_limits, 0012).
     quota_window_days: int = 7
-    weekly_quota_basic: int = 3
-    weekly_quota_identity: int = 6
 
     # İlanlar
     # True ise yeni ilan yönetici onaylayana kadar yayına girmez.

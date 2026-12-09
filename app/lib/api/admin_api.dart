@@ -19,8 +19,13 @@ class AdminApi {
       ];
   Future<void> setStatus(int id, {required bool active, String? reason}) =>
       _c.post('/admin/users/$id/status', {'status': active ? 'ACTIVE' : 'SUSPENDED', 'reason': reason});
+  Future<void> setRole(int id, {required bool admin}) =>
+      _c.post('/admin/users/$id/role', {'role': admin ? 'ADMIN' : 'USER'});
   Future<void> reviewIdentity(int id, {required bool approve, String? note}) =>
       _c.post('/admin/identity/$id/review', {'decision': approve ? 'APPROVE' : 'REJECT', 'note': note});
+
+  Future<QuotaLimits> quotaLimits() async => QuotaLimits(await _c.get('/admin/quota-limits') as Json);
+  Future<void> saveQuotaLimits(Json data) => _c.put('/admin/quota-limits', data);
 
   Future<List<Listing>> listings({String? reviewStatus, String? status, String? q}) async => [
         for (final l in await _c.get('/admin/listings', {'review_status': reviewStatus, 'status': status, 'q': q}) as List)

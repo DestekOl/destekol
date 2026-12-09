@@ -266,6 +266,25 @@ class Pill extends StatelessWidget {
       );
 }
 
+/// Yönetici rozeti. [compact] yalnız simgedir (kalabalık kart satırları için), yoksa "Yönetici" yazılı hap.
+class AdminBadge extends StatelessWidget {
+  const AdminBadge({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final tones = context.tones;
+    if (compact) {
+      return Tooltip(
+        message: S.adminBadge,
+        child: Icon(Icons.admin_panel_settings_rounded, size: 16, color: tones.give),
+      );
+    }
+    return Pill(S.adminBadge, icon: Icons.admin_panel_settings_rounded, color: tones.give, background: tones.giveSoft);
+  }
+}
+
 /// Kişinin yuvarlak avatarı: [path] (sunucudaki `/uploads/...` yolu) doluysa profil resmi, yoksa (veya resim
 /// yüklenemezse) baş harf; kurumlarda bina simgesi.
 class Avatar extends StatelessWidget {

@@ -5,10 +5,10 @@ veritabanı, REST API'si ve uygulaması (Windows, Android, web; iOS, macOS ve Li
 
 | | |
 | --- | --- |
-| Veritabanı | SQLite, düz SQL: 21 tablo, 6 görünüm, 23 tetikleyici |
-| API | Python, FastAPI: 68 uç, JWT oturum |
+| Veritabanı | SQLite, düz SQL: 23 tablo, 6 görünüm, 23 tetikleyici |
+| API | Python, FastAPI: 71 uç, JWT oturum |
 | Uygulama | Flutter, tek kod tabanı: telefon, tablet, masaüstü, web |
-| Test | 220 test (veritabanı, API, bakım paneli, araçlar, kullanıcı deneyimi), 32 arayüz testi, 1 uçtan uca uygulama testi |
+| Test | 229 test (veritabanı, API, bakım paneli, araçlar, kullanıcı deneyimi), 36 arayüz testi, 1 uçtan uca uygulama testi |
 
 ## Depo haritası
 

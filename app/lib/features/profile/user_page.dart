@@ -56,6 +56,7 @@ class UserPage extends StatelessWidget {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
+                            if (p.isAdmin) const AdminBadge(),
                             if (p.isOrganization) Pill(S.corporate, color: tones.give, background: tones.giveSoft),
                             if (p.identityVerified)
                               Pill(S.identityVerified, color: tones.done, background: tones.doneSoft),

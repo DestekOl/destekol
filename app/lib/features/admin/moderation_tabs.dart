@@ -25,13 +25,16 @@ Future<void> _run(BuildContext context, Future<void> Function() action) {
 
 /// Kuyruk kartı: başlık, açıklama satırları ve düğmeler.
 class _QueueCard extends StatelessWidget {
-  const _QueueCard({required this.title, required this.lines, required this.actions, this.onTap, this.leading});
+  const _QueueCard({required this.title, required this.lines, required this.actions, this.onTap, this.leading, this.badge});
 
   final String title;
   final List<String> lines;
   final List<Widget> actions;
   final VoidCallback? onTap;
   final Widget? leading;
+
+  /// Başlığın yanında gösterilen küçük rozet (ör. yönetici).
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -51,7 +54,12 @@ class _QueueCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(title, style: context.text.titleMedium),
+                            Row(
+                              children: [
+                                Flexible(child: Text(title, style: context.text.titleMedium)),
+                                if (badge != null) ...[const SizedBox(width: 8), badge!],
+                              ],
+                            ),
                             for (final line in lines)
                               if (line.isNotEmpty) Text(line, style: TextStyle(color: context.tones.muted)),
                           ],
@@ -228,7 +236,9 @@ class _UsersTabState extends State<UsersTab> {
 
   @override
   Widget build(BuildContext context) {
-    final admin = context.read<AppState>().admin;
+    final state = context.read<AppState>();
+    final admin = state.admin;
+    final me = state.me;
     return Column(
       children: [
         Padding(
@@ -251,6 +261,7 @@ class _UsersTabState extends State<UsersTab> {
                     onTap: () => context.push('/user/${u.id}'),
                     leading: Avatar(u.name, organization: u.isOrganization),
                     title: u.name,
+                    badge: u.isAdmin ? const AdminBadge() : null,
                     lines: [
                       [u.email, ?u.phone].join(' · '),
                       [
@@ -278,6 +289,23 @@ class _UsersTabState extends State<UsersTab> {
                           label: S.activate,
                           outlined: true,
                           onPressed: () => _run(context, () => admin.setStatus(u.id, active: true)),
+                        ),
+                      // Kendi yetkini kaldıramazsın (sunucu da reddeder); askıdaki hesap yönetici yapılamaz.
+                      if (u.id != me?.id && (u.isAdmin || u.status == 'ACTIVE'))
+                        BusyButton(
+                          label: u.isAdmin ? S.revokeAdmin : S.grantAdmin,
+                          outlined: true,
+                          color: u.isAdmin ? context.colors.error : null,
+                          onPressed: () async {
+                            final ok = await confirm(
+                              context,
+                              title: u.isAdmin ? S.revokeAdmin : S.grantAdmin,
+                              text: u.isAdmin ? S.revokeAdminAsk(u.name) : S.grantAdminAsk(u.name),
+                              danger: u.isAdmin,
+                            );
+                            if (!ok || !context.mounted) return;
+                            await _run(context, () => admin.setRole(u.id, admin: !u.isAdmin));
+                          },
                         ),
                     ],
                   ),

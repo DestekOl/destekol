@@ -50,7 +50,7 @@ def test_need_listing_reverses_the_roles(world):
     assert helper.get(f"/requests/{request_id}")["my_role"] == "GIVER"
     assert helper.call("GET", f"/requests/{request_id}/handover").status_code == 403
     world.deliver(helper, needy, request_id)
-    assert helper.get("/auth/me")["points"] == 10 and helper.get("/quota")["used"] == 0
+    assert helper.get("/auth/me")["points"] == 10 and helper.get("/quota")["request"]["used"] == 0
 
 
 def test_code_is_private_and_locked_after_failures(world):
@@ -103,18 +103,18 @@ def test_failed_request_does_not_use_quota(world):
     owner, user = world.person(), world.person()
     listing = world.listing(owner)
     user.call("POST", f"/listings/{listing['id']}/requests", 409, json={"quantity": 5})
-    assert user.get("/quota")["used"] == 0
+    assert user.get("/quota")["request"]["used"] == 0
 
 
 def test_request_quota(world):
     """Haftalık kota dolunca yeni talep 429 verir ve kayıt oluşmaz."""
     owner, user = world.person(), world.person()
-    listings = [world.listing(owner, title=f"Kitap {n}") for n in range(world.settings.weekly_quota_basic + 1)]
+    listings = [world.listing(owner, title=f"Kitap {n}") for n in range(4)]
     for listing in listings[:-1]:
         world.request(user, listing)
     url = f"/listings/{listings[-1]['id']}/requests"
     assert code_of(user.call("POST", url, 429, json={})) == "quota.exceeded"
-    assert world.db.execute("SELECT count(*) FROM requests").fetchone()[0] == world.settings.weekly_quota_basic
+    assert world.db.execute("SELECT count(*) FROM requests").fetchone()[0] == 3
 
 
 def test_only_the_owner_decides_and_only_once(world):
@@ -182,7 +182,7 @@ def test_concurrent_duplicate_requests_create_one(world):
         codes = list(pool.map(lambda _: user.call("POST", f"/listings/{listing['id']}/requests", json={}).status_code,
                               range(6)))
     assert sorted(codes) == [201] + [409] * 5
-    assert user.get("/quota")["used"] == 1
+    assert user.get("/quota")["request"]["used"] == 1
 
 
 def test_safe_points_are_ranked_and_meeting_is_planned(world):

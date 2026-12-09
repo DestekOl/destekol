@@ -52,3 +52,8 @@ def rating_summary(conn: Connection, user_id: int) -> db.Row:
     """Kişinin puan ortalaması ve sayısı (v_user_ratings). Hiç puanı yoksa ortalama None, sayı 0."""
     row = db.one(conn, "SELECT average, count FROM v_user_ratings WHERE user_id = ?", user_id)
     return row or {"average": None, "count": 0}
+
+
+def other_active_admins(conn: Connection, user_id: int) -> int:
+    """Bu kullanıcı dışındaki etkin yönetici sayısı (son yöneticinin düşürülmesini engellemek için)."""
+    return db.scalar(conn, "SELECT count(*) FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE' AND id != ?", user_id)

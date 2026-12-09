@@ -1230,7 +1230,7 @@
      "listings"
     ],
     "summary": "My Quota",
-    "description": "Haftalık başvuru kotası: kullanılan, kalan ve (doluysa) yenilenme zamanı.",
+    "description": "Haftalık kota, işlem başına: bağış ve isteme için kullanılan, kalan (veya sınırsız) ve (doluysa) yenilenme zamanı.",
     "operationId": "my_quota_api_v1_quota_get",
     "responses": {
      "200": {
@@ -1238,7 +1238,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/QuotaOut"
+         "$ref": "#/components/schemas/QuotaStateOut"
         }
        }
       }
@@ -2845,6 +2845,64 @@
     }
    }
   },
+  "/api/v1/admin/users/{user_id}/role": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set User Role",
+    "description": "Kullanıcıya ADMIN verir (role=ADMIN) veya alır (role=USER). Son etkin yönetici ve kendi yetkin kaldırılamaz. Denetim kaydı tutulur.",
+    "operationId": "set_user_role_api_v1_admin_users__user_id__role_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleChangeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminUserOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/admin/identity/{user_id}/review": {
    "post": {
     "tags": [
@@ -2901,6 +2959,78 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/admin/quota-limits": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Quota Limits",
+    "description": "Haftalık limit matrisi (hesap türü x bağış/isteme; boş değer sınırsız) ve kimlik onayı bonusu.",
+    "operationId": "quota_limits_api_v1_admin_quota_limits_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuotaLimitsOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Update Quota Limits",
+    "description": "Gönderilen limit hücrelerini ve kimlik bonusunu günceller (0 kapalı, boş sınırsız). Denetim kaydı tutulur.",
+    "operationId": "update_quota_limits_api_v1_admin_quota_limits_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuotaLimitsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuotaLimitsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/v1/admin/listings": {
@@ -5325,6 +5455,10 @@
        }
       ],
       "title": "Avatar Url"
+     },
+     "is_admin": {
+      "type": "boolean",
+      "title": "Is Admin"
      }
     },
     "type": "object",
@@ -5335,7 +5469,8 @@
      "identity_verified",
      "edu_verified",
      "points",
-     "avatar_url"
+     "avatar_url",
+     "is_admin"
     ],
     "title": "OwnerOut",
     "description": "İlan sahibinin herkese açık özeti (tam ad yerine kısaltılmış ad)."
@@ -5589,6 +5724,10 @@
       "type": "boolean",
       "title": "Identity Verified"
      },
+     "is_admin": {
+      "type": "boolean",
+      "title": "Is Admin"
+     },
      "points": {
       "type": "integer",
       "title": "Points"
@@ -5609,11 +5748,103 @@
      "phone_verified",
      "edu_verified",
      "identity_verified",
+     "is_admin",
      "points",
      "member_since"
     ],
     "title": "PublicUserOut",
     "description": "Başkalarına gösterilen herkese açık profil bilgisi. E-posta, telefon ve gerçek ad yer almaz."
+   },
+   "QuotaLimitCell": {
+    "properties": {
+     "account_type": {
+      "type": "string",
+      "enum": [
+       "INDIVIDUAL",
+       "ORGANIZATION"
+      ],
+      "title": "Account Type"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "DONATION",
+       "REQUEST"
+      ],
+      "title": "Action"
+     },
+     "weekly_limit": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weekly Limit"
+     }
+    },
+    "type": "object",
+    "required": [
+     "account_type",
+     "action",
+     "weekly_limit"
+    ],
+    "title": "QuotaLimitCell",
+    "description": "Limit matrisinin bir hücresi: hesap türü x işlem. weekly_limit None sınırsız, 0 kapalı demektir."
+   },
+   "QuotaLimitsIn": {
+    "properties": {
+     "limits": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaLimitCell"
+      },
+      "type": "array",
+      "maxItems": 4,
+      "title": "Limits"
+     },
+     "identity_bonus": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Identity Bonus"
+     }
+    },
+    "type": "object",
+    "title": "QuotaLimitsIn",
+    "description": "Limit güncelleme gövdesi. Yalnız gönderilen hücreler değişir; identity_bonus gönderilmezse değişmez."
+   },
+   "QuotaLimitsOut": {
+    "properties": {
+     "limits": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaLimitCell"
+      },
+      "type": "array",
+      "title": "Limits"
+     },
+     "identity_bonus": {
+      "type": "integer",
+      "title": "Identity Bonus"
+     }
+    },
+    "type": "object",
+    "required": [
+     "limits",
+     "identity_bonus"
+    ],
+    "title": "QuotaLimitsOut",
+    "description": "Yöneticiye gösterilen limit ayarları: dört hücre ve kimliği onaylı hesaba eklenen hak sayısı."
    },
    "QuotaOut": {
     "properties": {
@@ -5622,12 +5853,30 @@
       "title": "Used"
      },
      "limit": {
-      "type": "integer",
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Limit"
      },
      "remaining": {
-      "type": "integer",
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Remaining"
+     },
+     "unlimited": {
+      "type": "boolean",
+      "title": "Unlimited"
      },
      "window_days": {
       "type": "integer",
@@ -5651,11 +5900,29 @@
      "used",
      "limit",
      "remaining",
+     "unlimited",
      "window_days",
      "next_slot_at"
     ],
     "title": "QuotaOut",
-    "description": "Haftalık başvuru kotası durumu. next_slot_at: kota dolduysa bir hakkın ne zaman yenileneceği."
+    "description": "Bir işlemin haftalık kota durumu. limit ve remaining None ise işlem sınırsızdır (unlimited true).\nnext_slot_at: kota dolduysa bir hakkın ne zaman yenileneceği."
+   },
+   "QuotaStateOut": {
+    "properties": {
+     "donation": {
+      "$ref": "#/components/schemas/QuotaOut"
+     },
+     "request": {
+      "$ref": "#/components/schemas/QuotaOut"
+     }
+    },
+    "type": "object",
+    "required": [
+     "donation",
+     "request"
+    ],
+    "title": "QuotaStateOut",
+    "description": "Kişinin işlem başına kotası: donation = bağış ilanı açmak, request = ihtiyaç ilanı açmak ve talep göndermek."
    },
    "RatingIn": {
     "properties": {
@@ -6285,6 +6552,24 @@
     ],
     "title": "ReviewIn",
     "description": "Yöneticinin ilan kararı. Reddederken gerekçe zorunludur (serviste denetlenir)."
+   },
+   "RoleChangeIn": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "USER",
+       "ADMIN"
+      ],
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role"
+    ],
+    "title": "RoleChangeIn",
+    "description": "Yöneticinin başka bir kullanıcıya ADMIN verme (ADMIN) veya alma (USER) isteği."
    },
    "SafePointIn": {
     "properties": {
